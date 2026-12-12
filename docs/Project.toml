@@ -1,0 +1,14 @@
+[deps]
+CliffordGeometry = "b654d772-39b8-4824-a9e5-f8dff7cd422e"
+Constructions = "6088ff20-74c6-4044-b5d5-b0edd2c291ce"
+Documenter = "e30172f5-a6a5-5a46-863b-614d45cd2de4"
+Sketch2D = "b7d20295-e3db-4c17-b573-870d54b8160c"
+Unitful = "1986cc42-f94f-5a68-af5c-568840ba703d"
+
+[sources]
+CliffordGeometry = {url = "https://github.com/ATell-SoundTheory/CliffordGeometry.jl"}
+Constructions = {url = "https://github.com/ATell-SoundTheory/Constructions.jl"}
+Sketch2D = {path = ".."}
+
+[compat]
+Documenter = "1"

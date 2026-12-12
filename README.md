@@ -1,5 +1,8 @@
 # Sketch2D.jl
 
+[![Dev](https://img.shields.io/badge/docs-dev-blue.svg)](https://ATell-SoundTheory.github.io/Sketch2D.jl/dev)
+[![Runtests](https://github.com/ATell-SoundTheory/Sketch2D.jl/actions/workflows/Runtests.yml/badge.svg?branch=main)](https://github.com/ATell-SoundTheory/Sketch2D.jl/actions/workflows/Runtests.yml?query=branch%3Amain)
+
 Parametric 2D sketching built on geometric algebra, using
 [CliffordAlgebras.jl](https://github.com/ATell-SoundTheory/CliffordAlgebras.jl),
 [CliffordGeometry.jl](https://github.com/ATell-SoundTheory/CliffordGeometry.jl) and
@@ -72,9 +75,19 @@ every edit and solve, can be chained (mirror a fillet), and become `nothing` whe
 cannot be computed. Their `geometry` is a list of `SegmentShape`, `ArcShape` and
 `CircleShape` values, included in SVG and JSON output.
 
+## Profiles, regions, offsets and export
+
+`profiles` and `regions` chain curves into closed profiles with holes and islands, with
+exact areas, centroids and point-in-region tests. `offset` moves every curve of a
+profile by the LSG2D Laguerre offset versor (round or miter joins), also as a live
+feature for tool paths. Sketches export to JSON, SVG and DXF, and plot with Makie via
+`draw`/`draw!`.
+
+See the [documentation](https://ATell-SoundTheory.github.io/Sketch2D.jl/dev) for a guide
+and a gallery (bracket, belt drive, flange, Apollonius circles, linkage).
+
 ## Status
 
-Early development. Implemented: document model with stable ids and Unitful units;
-points, lines, segments, circles and arcs; conversion to PGA2D, CGA2D and LSG2D objects;
-intersections, nearest points and hit testing; constraints, solver, dragging and
-degree-of-freedom analysis; editing operations and derived features; JSON and SVG output.
+Early development. The functional core is complete: document model with stable ids and
+Unitful units, constraints and solver, editing operations, derived features, profiles,
+regions and offsets, and JSON/SVG/DXF output. An interactive web front end is planned.

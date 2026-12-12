@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"/><meta name="viewport" content="width=device-width, initial-scale=1.0"/><meta name="referrer" content="no-referrer"/><title>Editing operations · Sketch2D.jl</title><meta name="title" content="Editing operations · Sketch2D.jl"/><meta property="og:title" content="Editing operations · Sketch2D.jl"/><meta property="twitter:title" content="Editing operations · Sketch2D.jl"/><meta name="description" content="Documentation for Sketch2D.jl."/><meta property="og:description" content="Documentation for Sketch2D.jl."/><meta property="twitter:description" content="Documentation for Sketch2D.jl."/><script data-outdated-warner src="../assets/warner.js"></script><link href="https://cdnjs.cloudflare.com/ajax/libs/lato-font/3.0.0/css/lato-font.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/juliamono/0.63.2/juliamono.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/fontawesome.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/solid.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/brands.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.8/katex.min.css" rel="stylesheet" type="text/css"/><script>documenterBaseURL=".."</script><script src="https://cdnjs.cloudflare.com/ajax/libs/require.js/2.3.6/require.min.js" data-main="../assets/documenter.js"></script><script src="../search_index.js"></script><script src="../siteinfo.js"></script><script src="../../versions.js"></script><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../assets/themes/catppuccin-mocha.css" data-theme-name="catppuccin-mocha"/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../assets/themes/catppuccin-macchiato.css" data-theme-name="catppuccin-macchiato"/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../assets/themes/catppuccin-frappe.css" data-theme-name="catppuccin-frappe"/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../assets/themes/catppuccin-latte.css" data-theme-name="catppuccin-latte"/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../assets/themes/documenter-dark.css" data-theme-name="documenter-dark" data-theme-primary-dark/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../assets/themes/documenter-light.css" data-theme-name="documenter-light" data-theme-primary/><script src="../assets/themeswap.js"></script></head><body><div id="documenter"><nav class="docs-sidebar"><div class="docs-package-name"><span class="docs-autofit"><a href="../">Sketch2D.jl</a></span></div><button class="docs-search-query input is-rounded is-small is-clickable my-2 mx-auto py-1 px-2" id="documenter-search-query">Search docs (Ctrl + /)</button><ul class="docs-menu"><li><a class="tocitem" href="../">Home</a></li><li><span class="tocitem">Guide</span><ul><li><a class="tocitem" href="../sketches/">Sketches and entities</a></li><li><a class="tocitem" href="../constraints/">Constraints and solving</a></li><li class="is-active"><a class="tocitem" href>Editing operations</a><ul class="internal"><li><a class="tocitem" href="#Trim,-extend-and-split"><span>Trim, extend and split</span></a></li><li><a class="tocitem" href="#Fillets-and-chamfers"><span>Fillets and chamfers</span></a></li><li><a class="tocitem" href="#Mirror-and-patterns"><span>Mirror and patterns</span></a></li><li><a class="tocitem" href="#Tangent-constructions"><span>Tangent constructions</span></a></li></ul></li><li><a class="tocitem" href="../features/">Derived features</a></li><li><a class="tocitem" href="../topology/">Profiles, regions and offsets</a></li><li><a class="tocitem" href="../io/">Import and export</a></li></ul></li><li><a class="tocitem" href="../gallery/">Gallery</a></li><li><a class="tocitem" href="../api/">API</a></li></ul><div class="docs-version-selector field has-addons"><div class="control"><span class="docs-label button is-static is-size-7">Version</span></div><div class="docs-selector control is-expanded"><div class="select is-fullwidth is-size-7"><select id="documenter-version-selector"></select></div></div></div></nav><div class="docs-main"><header class="docs-navbar"><a class="docs-sidebar-button docs-navbar-link fa-solid fa-bars is-hidden-desktop" id="documenter-sidebar-button" href="#"></a><nav class="breadcrumb"><ul class="is-hidden-mobile"><li><a class="is-disabled">Guide</a></li><li class="is-active"><a href>Editing operations</a></li></ul><ul class="is-hidden-tablet"><li class="is-active"><a href>Editing operations</a></li></ul></nav><div class="docs-right"><a class="docs-navbar-link" href="https://github.com/ATell-SoundTheory/Sketch2D.jl" title="View the repository on GitHub"><span class="docs-icon fa-brands"></span><span class="docs-label is-hidden-touch">GitHub</span></a><a class="docs-navbar-link" href="https://github.com/ATell-SoundTheory/Sketch2D.jl/blob/main/docs/src/operations.md" title="Edit source on GitHub"><span class="docs-icon fa-solid"></span></a><a class="docs-settings-button docs-navbar-link fa-solid fa-gear" id="documenter-settings-button" href="#" title="Settings"></a><a class="docs-article-toggle-button fa-solid fa-chevron-up" id="documenter-article-toggle-button" href="javascript:;" title="Collapse all docstrings"></a></div></header><article class="content" id="documenter-page"><h1 id="Editing-operations"><a class="docs-heading-anchor" href="#Editing-operations">Editing operations</a><a id="Editing-operations-1"></a><a class="docs-heading-anchor-permalink" href="#Editing-operations" title="Permalink"></a></h1><p>Editing operations change the sketch and add constraints, so the result stays parametric.</p><h2 id="Trim,-extend-and-split"><a class="docs-heading-anchor" href="#Trim,-extend-and-split">Trim, extend and split</a><a id="Trim,-extend-and-split-1"></a><a class="docs-heading-anchor-permalink" href="#Trim,-extend-and-split" title="Permalink"></a></h2><p><a href="../api/#Sketch2D.trim!-Tuple{Sketch, Union{SegmentId, CircleId, ArcId}, Tuple{Any, Any}}"><code>trim!</code></a> removes the part of a curve between its neighbouring intersections, <a href="../api/#Sketch2D.extend!-Tuple{Sketch, Union{SegmentId, ArcId}, Tuple{Any, Any}}"><code>extend!</code></a> lengthens a segment or arc to the next curve, and <a href="../api/#Sketch2D.split!-Tuple{Sketch, Union{SegmentId, ArcId}, Any}"><code>split!</code></a> divides it. New end points are constrained to lie on the cutting curves; a trimmed circle becomes an arc.</p><pre><code class="language-julia hljs">s = Sketch()
+h = segment!(s, (0, 0), (40, 0))
+v1, v2 = segment!(s, (10, -8), (10, 8)), segment!(s, (30, -8), (30, 8))
+c = circle!(s, (20, 0), 6)
+trim!(s, h, (20, 0))          # cut out the middle of h
+trim!(s, c, (20, 6))          # keep the lower half of the circle
+s2 = segment!(s, (0, 5), (5, 5))
+extend!(s, s2, (5, 5))        # up to v1
+HTML(svg(s; width = 400))</code></pre><svg xmlns="http://www.w3.org/2000/svg" width="400" height="184" viewBox="0 0 400 184">
+<g fill="none" stroke-width="1.5" stroke-linecap="round">
+<line x1="20" y1="92" x2="146" y2="92" stroke="black" data-id="3"/>
+<line x1="110" y1="164" x2="110" y2="20" stroke="black" data-id="6"/>
+<line x1="290" y1="164" x2="290" y2="20" stroke="black" data-id="9"/>
+<line x1="254" y1="92" x2="380" y2="92" stroke="black" data-id="14"/>
+<path d="M 146 92 A 54 54 0 0 0 254 92" stroke="black" data-id="20"/>
+<line x1="20" y1="47" x2="110" y2="47" stroke="black" data-id="25"/>
+</g>
+<g stroke="none">
+<circle cx="20" cy="92" r="3" fill="black" data-id="1"/>
+<circle cx="380" cy="92" r="3" fill="black" data-id="2"/>
+<circle cx="110" cy="164" r="3" fill="black" data-id="4"/>
+<circle cx="110" cy="20" r="3" fill="black" data-id="5"/>
+<circle cx="290" cy="164" r="3" fill="black" data-id="7"/>
+<circle cx="290" cy="20" r="3" fill="black" data-id="8"/>
+<circle cx="200" cy="92" r="3" fill="#888" data-id="10"/>
+<circle cx="146" cy="92" r="3" fill="black" data-id="12"/>
+<circle cx="254" cy="92" r="3" fill="black" data-id="13"/>
+<circle cx="146" cy="92" r="3" fill="black" data-id="18"/>
+<circle cx="254" cy="92" r="3" fill="black" data-id="19"/>
+<circle cx="20" cy="47" r="3" fill="black" data-id="23"/>
+<circle cx="110" cy="47" r="3" fill="black" data-id="26"/>
+</g>
+</svg>
+<h2 id="Fillets-and-chamfers"><a class="docs-heading-anchor" href="#Fillets-and-chamfers">Fillets and chamfers</a><a id="Fillets-and-chamfers-1"></a><a class="docs-heading-anchor-permalink" href="#Fillets-and-chamfers" title="Permalink"></a></h2><p><a href="../api/#Sketch2D.fillet!-Tuple{Sketch, Union{SegmentId, ArcId}, Union{SegmentId, ArcId}}"><code>fillet!</code></a> rounds the corner between two segments or arcs. The fillet center lies on the Laguerre offsets of both oriented curves (LSG2D): moving each curve sideways by the radius and intersecting gives the center directly, for lines and arcs alike. The arc is constrained tangent to both curves and gets an editable <code>Radius</code>; the original corner stays as a construction point so that dimensions to it remain valid. <a href="../api/#Sketch2D.chamfer!-Tuple{Sketch, SegmentId, SegmentId}"><code>chamfer!</code></a> works the same way with two distances.</p><pre><code class="language-julia hljs">s = Sketch()
+p = [point!(s, x, y) for (x, y) in ((0, 0), (50, 0), (50, 30), (0, 30))]
+e = [segment!(s, p[i], p[mod1(i + 1, 4)]) for i in 1:4]
+constrain!(s, Fix(p[1]), Horizontal(e[1]), Vertical(e[2]), Horizontal(e[3]), Vertical(e[4]),
+              Distance(e[1], 50), Distance(e[2], 30))
+arc, r = fillet!(s, e[1], e[2]; radius = 8)
+chamfer!(s, e[3], e[4]; distance = 6)
+solve!(s)</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">SolveResult(:ok, dof = 0)</code></pre><pre><code class="language-julia hljs">value!(s, r, 12)
+solve!(s)
+HTML(svg(s; width = 400))</code></pre><svg xmlns="http://www.w3.org/2000/svg" width="400" height="283.871" viewBox="0 0 400 283.871">
+<g fill="none" stroke-width="1.5" stroke-linecap="round">
+<line x1="20" y1="263.871" x2="310.323" y2="263.871" stroke="black" data-id="5"/>
+<line x1="380" y1="194.194" x2="380" y2="20" stroke="black" data-id="6"/>
+<line x1="380" y1="20" x2="54.839" y2="20" stroke="black" data-id="7"/>
+<line x1="20" y1="54.839" x2="20" y2="263.871" stroke="black" data-id="8"/>
+<path d="M 310.323 263.871 A 69.677 69.677 0 0 0 380 194.194" stroke="black" data-id="19"/>
+<line x1="54.839" y1="20" x2="20" y2="54.839" stroke="black" data-id="27"/>
+</g>
+<g stroke="none">
+<circle cx="20" cy="263.871" r="3" fill="black" data-id="1"/>
+<circle cx="380" cy="263.871" r="3" fill="#888" data-id="2"/>
+<circle cx="380" cy="20" r="3" fill="black" data-id="3"/>
+<circle cx="20" cy="20" r="3" fill="#888" data-id="4"/>
+<circle cx="310.323" cy="263.871" r="3" fill="black" data-id="16"/>
+<circle cx="380" cy="194.194" r="3" fill="black" data-id="17"/>
+<circle cx="310.323" cy="194.194" r="3" fill="#888" data-id="18"/>
+<circle cx="54.839" cy="20" r="3" fill="black" data-id="25"/>
+<circle cx="20" cy="54.839" r="3" fill="black" data-id="26"/>
+</g>
+</svg>
+<h2 id="Mirror-and-patterns"><a class="docs-heading-anchor" href="#Mirror-and-patterns">Mirror and patterns</a><a id="Mirror-and-patterns-1"></a><a class="docs-heading-anchor-permalink" href="#Mirror-and-patterns" title="Permalink"></a></h2><p><a href="../api/#Sketch2D.mirror!-Tuple{Sketch, AbstractVector{&lt;:Id}, Union{LineId, SegmentId}}"><code>mirror!</code></a> reflects entities in a line (a PGA2D reflection) and adds <code>Symmetry</code> constraints, so the copy follows the original. <a href="../api/#Sketch2D.linear_pattern!-Tuple{Sketch, AbstractVector{&lt;:Id}, Tuple{Any, Any}, Integer}"><code>linear_pattern!</code></a> and <a href="../api/#Sketch2D.circular_pattern!-Tuple{Sketch, AbstractVector{&lt;:Id}, Any, Integer}"><code>circular_pattern!</code></a> place copies with powers of PGA2D motors.</p><pre><code class="language-julia hljs">s = Sketch()
+axis = line!(s, (0, 0), π / 2)
+q = segment!(s, (0, 20), (15, 5))
+a = arc!(s, (15, 0), 5, π / 2, 0; ccw = false)
+mirror!(s, [q, a], axis)
+hole = circle!(s, (0, 0), 2)
+circular_pattern!(s, [hole], (0, 12), 6)
+HTML(svg(s; width = 400))</code></pre><svg xmlns="http://www.w3.org/2000/svg" width="400" height="292" viewBox="0 0 400 292">
+<g fill="none" stroke-width="1.5" stroke-linecap="round">
+<line x1="200" y1="292" x2="200" y2="0" stroke="#888" stroke-dasharray="6 4" data-id="2"/>
+<line x1="200" y1="74" x2="335" y2="209" stroke="black" data-id="5"/>
+<path d="M 335 209 A 45 45 0 0 1 380 254" stroke="black" data-id="9"/>
+<line x1="200" y1="74" x2="65" y2="209" stroke="black" data-id="14"/>
+<path d="M 65 209 A 45 45 0 0 0 20 254" stroke="black" data-id="15"/>
+<circle cx="200" cy="254" r="18" stroke="black" data-id="21"/>
+<circle cx="293.531" cy="200" r="18" stroke="black" data-id="23"/>
+<circle cx="293.531" cy="92" r="18" stroke="black" data-id="25"/>
+<circle cx="200" cy="38" r="18" stroke="black" data-id="27"/>
+<circle cx="106.469" cy="92" r="18" stroke="black" data-id="29"/>
+<circle cx="106.469" cy="200" r="18" stroke="black" data-id="31"/>
+</g>
+<g stroke="none">
+<circle cx="200" cy="254" r="3" fill="#888" data-id="1"/>
+<circle cx="200" cy="74" r="3" fill="black" data-id="3"/>
+<circle cx="335" cy="209" r="3" fill="black" data-id="4"/>
+<circle cx="335" cy="254" r="3" fill="#888" data-id="6"/>
+<circle cx="335" cy="209" r="3" fill="black" data-id="7"/>
+<circle cx="380" cy="254" r="3" fill="black" data-id="8"/>
+<circle cx="65" cy="209" r="3" fill="black" data-id="10"/>
+<circle cx="65" cy="254" r="3" fill="#888" data-id="11"/>
+<circle cx="65" cy="209" r="3" fill="black" data-id="12"/>
+<circle cx="20" cy="254" r="3" fill="black" data-id="13"/>
+<circle cx="200" cy="254" r="3" fill="#888" data-id="20"/>
+<circle cx="293.531" cy="200" r="3" fill="#888" data-id="22"/>
+<circle cx="293.531" cy="92" r="3" fill="#888" data-id="24"/>
+<circle cx="200" cy="38" r="3" fill="#888" data-id="26"/>
+<circle cx="106.469" cy="92" r="3" fill="#888" data-id="28"/>
+<circle cx="106.469" cy="200" r="3" fill="#888" data-id="30"/>
+</g>
+</svg>
+<h2 id="Tangent-constructions"><a class="docs-heading-anchor" href="#Tangent-constructions">Tangent constructions</a><a id="Tangent-constructions-1"></a><a class="docs-heading-anchor-permalink" href="#Tangent-constructions" title="Permalink"></a></h2><p><a href="../api/#Sketch2D.tangent_lines-Tuple{Sketch, Union{PointId, CircleId, ArcId}, Union{PointId, CircleId, ArcId}}"><code>tangent_lines</code></a> and <a href="../api/#Sketch2D.tangent_circles-Tuple{Sketch, Union{PointId, LineId, SegmentId, CircleId, ArcId}, Union{PointId, LineId, SegmentId, CircleId, ArcId}, Union{PointId, LineId, SegmentId, CircleId, ArcId}}"><code>tangent_circles</code></a> solve the Apollonius problem in Lie sphere geometry, for any combination of points, lines and circles; common tangent lines are the solutions through the point at infinity. <a href="../api/#Sketch2D.tangent_line!-Tuple{Sketch, Union{PointId, CircleId, ArcId}, Union{PointId, CircleId, ArcId}}"><code>tangent_line!</code></a> and <a href="../api/#Sketch2D.tangent_circle!-Tuple{Sketch, Union{PointId, LineId, SegmentId, CircleId, ArcId}, Union{PointId, LineId, SegmentId, CircleId, ArcId}, Union{PointId, LineId, SegmentId, CircleId, ArcId}}"><code>tangent_circle!</code></a> add the chosen solution with tangency constraints.</p><pre><code class="language-julia hljs">s = Sketch()
+c1, c2, c3 = circle!(s, (-12, 0), 4), circle!(s, (12, 0), 3), circle!(s, (0, 15), 2)
+for (m, r) in tangent_circles(s, c1, c2, c3)
+    circle!(s, m, r; construction = true)
+end
+tangent_line!(s, c1, c2; near = (0, -5))
+HTML(svg(s; width = 400, points = false))</code></pre><svg xmlns="http://www.w3.org/2000/svg" width="400" height="430.588" viewBox="0 0 400 430.588">
+<g fill="none" stroke-width="1.5" stroke-linecap="round">
+<circle cx="74.346" cy="210.278" r="42.968" stroke="black" data-id="2"/>
+<circle cx="332.152" cy="210.278" r="32.226" stroke="black" data-id="4"/>
+<circle cx="203.249" cy="49.15" r="21.484" stroke="black" data-id="6"/>
+<circle cx="197.84" cy="194.972" r="167.407" stroke="#888" stroke-dasharray="6 4" data-id="8"/>
+<circle cx="208.896" cy="168.438" r="97.938" stroke="#888" stroke-dasharray="6 4" data-id="10"/>
+<circle cx="197.731" cy="240.571" r="170.017" stroke="#888" stroke-dasharray="6 4" data-id="12"/>
+<circle cx="209.412" cy="137.778" r="110.327" stroke="#888" stroke-dasharray="6 4" data-id="14"/>
+<circle cx="163.083" cy="163.923" r="143.083" stroke="#888" stroke-dasharray="6 4" data-id="16"/>
+<circle cx="241.314" cy="190.745" r="125.139" stroke="#888" stroke-dasharray="6 4" data-id="18"/>
+<circle cx="165.538" cy="200.675" r="134.664" stroke="#888" stroke-dasharray="6 4" data-id="20"/>
+<circle cx="244.373" cy="155.627" r="135.627" stroke="#888" stroke-dasharray="6 4" data-id="22"/>
+<line x1="76.136" y1="253.208" x2="333.494" y2="242.476" stroke="black" data-id="25"/>
+</g>
+</svg>
+</article><nav class="docs-footer"><a class="docs-footer-prevpage" href="../constraints/">« Constraints and solving</a><a class="docs-footer-nextpage" href="../features/">Derived features »</a><div class="flexbox-break"></div><p class="footer-message">Powered by <a href="https://github.com/JuliaDocs/Documenter.jl">Documenter.jl</a> and the <a href="https://julialang.org/">Julia Programming Language</a>.</p></nav></div><div class="modal" id="documenter-settings"><div class="modal-background"></div><div class="modal-card"><header class="modal-card-head"><p class="modal-card-title">Settings</p><button class="delete"></button></header><section class="modal-card-body"><p><label class="label">Theme</label><div class="select"><select id="documenter-themepicker"><option value="auto">Automatic (OS)</option><option value="documenter-light">documenter-light</option><option value="documenter-dark">documenter-dark</option><option value="catppuccin-latte">catppuccin-latte</option><option value="catppuccin-frappe">catppuccin-frappe</option><option value="catppuccin-macchiato">catppuccin-macchiato</option><option value="catppuccin-mocha">catppuccin-mocha</option></select></div></p><hr/><p>This document was generated with <a href="https://github.com/JuliaDocs/Documenter.jl">Documenter.jl</a> version 1.20.0 on <span class="colophon-date" title="Saturday 12 December 2026 23:26">Saturday 12 December 2026</span>. Using Julia version 1.13.5.</p></section><footer class="modal-card-foot"></footer></div></div></div></body></html>

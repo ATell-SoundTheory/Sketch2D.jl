@@ -6,4 +6,24 @@ geometric algebra via CliffordAlgebras.jl, CliffordGeometry.jl and Constructions
 """
 module Sketch2D
 
+using LinearAlgebra
+using Unitful
+using Unitful: @u_str, dimension
+using CliffordGeometry
+import CliffordGeometry: coordinates, center, radius, direction, distance, midpoint, meet
+import JSON
+import CliffordAlgebras
+
+export Sketch, Id, PointId, LineId, SegmentId, CircleId, ArcId, kind
+export point!, line!, segment!, circle!, arc!, move!, radius!, angle!, construction!
+export entities, dependents, isconstruction, endpoints, point, sweep
+export coordinates, center, radius, direction, distance, midpoint
+export pga, cga, cycle, intersections, closest_point, hit, boundingbox
+export todict, fromdict, write_json, read_json, svg, write_svg
+
+include("document.jl")
+include("geometry.jl")
+include("io/json.jl")
+include("io/svg.jl")
+
 end

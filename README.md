@@ -15,4 +15,23 @@ Planned features:
 - Profiles, regions, areas and centroids
 - JSON, SVG and DXF export
 
-Status: early development.
+## Example
+
+```julia
+using Sketch2D, Unitful
+
+s  = Sketch(; unit = u"mm")
+a  = point!(s, 0, 0)
+ab = segment!(s, a, (4u"cm", 0))
+c  = circle!(s, (20, 0), 15)
+intersections(s, ab, c)          # [(5.0 mm, 0.0 mm), (35.0 mm, 0.0 mm)]
+cycle(s, c)                      # oriented LSG2D cycle for tangency computations
+write_svg("sketch.svg", s)
+write_json("sketch.json", s)
+```
+
+## Status
+
+Early development. Implemented so far: the document model with stable ids and Unitful
+units; points, lines, segments, circles and arcs; conversion to PGA2D, CGA2D and LSG2D
+objects; intersections, nearest points and hit testing; JSON and SVG output.

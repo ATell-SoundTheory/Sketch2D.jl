@@ -119,10 +119,12 @@ meet of PGA2D, everything involving circles with the conformal meet of CGA2D, wh
 pair also detects tangency (one point) and misses (no points). Overlapping curves have no
 isolated intersections and return an empty vector.
 """
-function intersections(s::Sketch, a::CurveId, b::CurveId)
-    tol = _tol(s)
-    qs = filter(q -> _inextent(s, a, q, sqrt(tol)) && _inextent(s, b, q, sqrt(tol)), _carrier_intersections(s, a, b))
-    [_qlen.(Ref(s), q) for q in qs]
+intersections(s::Sketch, a::CurveId, b::CurveId) = [_qlen.(Ref(s), q) for q in _isects(s, a, b)]
+
+# Intersections in sketch numbers; `extent_a = false` intersects the carrier of `a`.
+function _isects(s::Sketch, a::CurveId, b::CurveId; extent_a::Bool = true)
+    tol = sqrt(_tol(s))
+    filter(q -> (!extent_a || _inextent(s, a, q, tol)) && _inextent(s, b, q, tol), _carrier_intersections(s, a, b))
 end
 
 # --- nearest points and hit testing ----------------------------------------------------

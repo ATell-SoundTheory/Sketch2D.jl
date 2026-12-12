@@ -36,14 +36,51 @@ function todict(s::Sketch)
         end
         push!(cons, d)
     end
+    feats = Dict{String,Any}[]
+    for n in sort!(collect(keys(s.features)))
+        f = s.features[n]
+        d = Dict{String,Any}("id" => n, "type" => string(nameof(typeof(f))))
+        for name in fieldnames(typeof(f))
+            v = getfield(f, name)
+            d[string(name)] = v isa Id ? v.n : v isa AbstractVector{<:Id} ? [i.n for i in v] : v
+        end
+        push!(feats, d)
+    end
     Dict{String,Any}("format" => "Sketch2D", "version" => FORMAT_VERSION, "unit" => string(s.unit), "entities" => ents,
-                     "constraints" => cons)
+                     "constraints" => cons, "features" => feats)
 end
 
 const _CONSTRAINT_TYPES = Dict{String,DataType}(
     string(nameof(T)) => (T isa UnionAll ? T{Float64} : T) for T in (Coincident, PointOn, Midpoint, Horizontal, Vertical,
         Parallel, Perpendicular, Collinear, Angle, Tangent, Concentric, Equal, Symmetry, Distance, HorizontalDistance,
         VerticalDistance, Radius, Diameter, Fix))
+
+const _FEATURE_TYPES = Dict{String,DataType}(string(nameof(T)) => T for T in (MirrorFeature, LinearPatternFeature,
+    CircularPatternFeature, FilletFeature, ChamferFeature))
+
+function _resolve(s::Sketch, n::Integer, owner)
+    e = get(s.entities, Int(n), nothing)
+    e !== nothing && return _id(Int(n), e)
+    haskey(s.features, Int(n)) && return FeatureId(Int(n))
+    throw(ArgumentError("$owner refers to missing id $n"))
+end
+
+function _feature(s::Sketch, d::AbstractDict)
+    T = get(_FEATURE_TYPES, d["type"]) do
+        throw(ArgumentError("unknown feature type $(d["type"])"))
+    end
+    args = map(fieldnames(T)) do f
+        v, FT = d[string(f)], fieldtype(T, f)
+        if FT <: AbstractVector{Id}
+            Id[_resolve(s, i, "feature $(d["id"])") for i in v]
+        elseif typeintersect(FT, Id) !== Union{}
+            _resolve(s, v, "feature $(d["id"])")
+        else
+            FT(v)
+        end
+    end
+    T(args...)
+end
 
 function _constraint(s::Sketch, d::AbstractDict)
     T = get(_CONSTRAINT_TYPES, d["type"]) do
@@ -103,6 +140,14 @@ function fromdict(d::AbstractDict)
         n = Int(cd["id"])
         (haskey(s.entities, n) || haskey(s.constraints, n)) && throw(ArgumentError("duplicate id $n"))
         s.constraints[n] = _validate(s, _constraint(s, cd))
+        maxid = max(maxid, n)
+    end
+    for fd in sort(get(d, "features", Any[]); by = f -> f["id"])
+        n = Int(fd["id"])
+        (haskey(s.entities, n) || haskey(s.constraints, n) || haskey(s.features, n)) && throw(ArgumentError("duplicate id $n"))
+        f = _feature(s, fd)
+        foreach(src -> haskey(s, src) || throw(ArgumentError("feature $n refers to missing $src")), _sources(f))
+        s.features[n] = f
         maxid = max(maxid, n)
     end
     s.next = maxid + 1

@@ -11,8 +11,15 @@ dashed (or omitted with `construction = false`), points as small dots. Infinite 
 clipped to the drawing area.
 """
 function svg(s::Sketch; width::Real = 800, margin::Real = 20, construction::Bool = true, points::Bool = true,
-             stroke::AbstractString = "black", construction_stroke::AbstractString = "#888", stroke_width::Real = 1.5)
+             features::Bool = true, stroke::AbstractString = "black", construction_stroke::AbstractString = "#888",
+             feature_stroke::AbstractString = "#1f5fbf", stroke_width::Real = 1.5)
+    shapes = features ? [(id, g) for id in Sketch2D.features(s) for g in something(geometry(s, id), Shape[])] : Tuple{FeatureId,Shape}[]
     bb = _bbox(s; construction)
+    if !isempty(shapes)
+        pts = reduce(vcat, (_extent_points(g) for (_, g) in shapes))
+        bb === nothing || append!(pts, [bb[1], bb[2]])
+        bb = (minimum(first, pts), minimum(last, pts)), (maximum(first, pts), maximum(last, pts))
+    end
     (x0, y0), (x1, y1) = bb === nothing ? ((-1.0, -1.0), (1.0, 1.0)) : bb
     w, h = max(x1 - x0, 1e-9), max(y1 - y0, 1e-9)
     if w < 1e-6 * h || h < 1e-6 * w  # degenerate extent: pad to a square
@@ -51,22 +58,11 @@ function svg(s::Sketch; width::Real = 800, margin::Real = 20, construction::Bool
             (cx, cy), r = _xy(s, s[id].c), _radius(s.x, s, id)
             println(io, """<circle cx="$(_fmt(X(cx)))" cy="$(_fmt(Y(cy)))" r="$(_fmt(r * k))" $attrs/>""")
         elseif id isa ArcId
-            e = s[id]
-            (cx, cy), (ax, ay), r, sw = _xy(s, e.c), _xy(s, e.a), _radius(s.x, s, id), _sweep(s.x, s, id)
-            θa = atan(ay - cy, ax - cx)
-            bx, by = cx + r * cos(θa + sw), cy + r * sin(θa + sw)
-            large = abs(sw) > π ? 1 : 0
-            # the y flip turns counterclockwise (math) into SVG's negative sweep direction
-            flag = sw > 0 ? 0 : 1
-            R = _fmt(r * k)
-            if abs(sw) >= 2π - 1e-12
-                mx, my = cx - (ax - cx), cy - (ay - cy)
-                d = "M $(_fmt(X(ax))) $(_fmt(Y(ay))) A $R $R 0 0 $flag $(_fmt(X(mx))) $(_fmt(Y(my))) A $R $R 0 0 $flag $(_fmt(X(ax))) $(_fmt(Y(ay)))"
-            else
-                d = "M $(_fmt(X(ax))) $(_fmt(Y(ay))) A $R $R 0 $large $flag $(_fmt(X(bx))) $(_fmt(Y(by)))"
-            end
-            println(io, """<path d="$d" $attrs/>""")
+            _svgshape(io, shape(s, id), X, Y, k, attrs)
         end
+    end
+    for (id, g) in shapes
+        _svgshape(io, g, X, Y, k, "stroke=\"$feature_stroke\" data-feature=\"$(id.n)\"")
     end
     println(io, "</g>")
     if points
@@ -81,6 +77,26 @@ function svg(s::Sketch; width::Real = 800, margin::Real = 20, construction::Bool
     end
     println(io, "</svg>")
     String(take!(io))
+end
+
+_svgshape(io, g::SegmentShape, X, Y, k, attrs) =
+    println(io, """<line x1="$(_fmt(X(g.a[1])))" y1="$(_fmt(Y(g.a[2])))" x2="$(_fmt(X(g.b[1])))" y2="$(_fmt(Y(g.b[2])))" $attrs/>""")
+_svgshape(io, g::CircleShape, X, Y, k, attrs) =
+    println(io, """<circle cx="$(_fmt(X(g.center[1])))" cy="$(_fmt(Y(g.center[2])))" r="$(_fmt(g.radius * k))" $attrs/>""")
+function _svgshape(io, g::ArcShape, X, Y, k, attrs)
+    (cx, cy), r, sw = g.center, g.radius, g.sweep
+    (ax, ay), (bx, by) = endpoints(g)
+    large = abs(sw) > π ? 1 : 0
+    # the y flip turns counterclockwise (math) into SVG's negative sweep direction
+    flag = sw > 0 ? 0 : 1
+    R = _fmt(r * k)
+    d = if abs(sw) >= 2π - 1e-12
+        mx, my = cx - (ax - cx), cy - (ay - cy)
+        "M $(_fmt(X(ax))) $(_fmt(Y(ay))) A $R $R 0 0 $flag $(_fmt(X(mx))) $(_fmt(Y(my))) A $R $R 0 0 $flag $(_fmt(X(ax))) $(_fmt(Y(ay)))"
+    else
+        "M $(_fmt(X(ax))) $(_fmt(Y(ay))) A $R $R 0 $large $flag $(_fmt(X(bx))) $(_fmt(Y(by)))"
+    end
+    println(io, """<path d="$d" $attrs/>""")
 end
 
 """

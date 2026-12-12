@@ -52,9 +52,29 @@ It reports the remaining degrees of freedom and redundant or conflicting constra
 leaves the sketch unchanged on conflicts. `drag!` moves a point while the rest of the
 sketch follows.
 
+## Editing operations
+
+- `split!`, `trim!` (a trimmed circle becomes an arc) and `extend!`; new end points are
+  constrained to the cutting curves
+- `fillet!` and `chamfer!` insert geometry with `Tangent` constraints and `Radius` or
+  `Distance` dimensions; the fillet center is found on the Laguerre offsets (LSG2D) of both
+  curves, and the original corner stays as construction geometry
+- `mirror!` (PGA reflection with `Symmetry` constraints), `linear_pattern!` and
+  `circular_pattern!` (powers of PGA motors)
+- `tangent_line!`/`tangent_lines` and `tangent_circle!`/`tangent_circles`: common tangents
+  and Apollonius circles of any points, lines and circles, solved in Lie sphere geometry
+
+## Derived features
+
+`fillet`, `chamfer`, `mirror`, `linear_pattern` and `circular_pattern` create live,
+non-destructive features evaluated in a Constructions.jl dependency graph: they follow
+every edit and solve, can be chained (mirror a fillet), and become `nothing` when they
+cannot be computed. Their `geometry` is a list of `SegmentShape`, `ArcShape` and
+`CircleShape` values, included in SVG and JSON output.
+
 ## Status
 
 Early development. Implemented: document model with stable ids and Unitful units;
 points, lines, segments, circles and arcs; conversion to PGA2D, CGA2D and LSG2D objects;
 intersections, nearest points and hit testing; constraints, solver, dragging and
-degree-of-freedom analysis; JSON and SVG output.
+degree-of-freedom analysis; editing operations and derived features; JSON and SVG output.

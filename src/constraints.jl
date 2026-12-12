@@ -112,7 +112,7 @@ Angle(a::LinearId, b::LinearId, θ) = Angle(a, nothing, b, θ)
 Angle(p::PointId, v::PointId, q::PointId, θ) = Angle{typeof(θ)}(p, v, q, θ)
 
 """
-    Tangent(a, b; sense = :auto)
+    Tangent(a, b; sense = :auto, at = nothing)
 
 Two curves (lines, segments, circles, arcs; not two linear ones) are tangent: the Lie
 inner product of their oriented cycles in LSG2D vanishes. Segments are oriented from start
@@ -121,20 +121,27 @@ to end, circles counterclockwise and arcs according to their direction. With
 second curve is flipped. This single condition covers a circle on either side of a line
 as well as internal and external tangency of circles. The default `:auto` picks the
 sense closest to the current geometry when the constraint is added.
+
+Curves that touch at a known point (a shared end point, as between a fillet arc and its
+segments, or a point `at` that other constraints keep on both curves) are tangent there
+when the radius is perpendicular to the line, or the two centers are collinear with the
+point. This first-order condition is used instead of the Lie product, whose gradient
+vanishes at such a contact.
 """
 struct Tangent <: Constraint
     a::CurveId
     b::CurveId
     sense::Int                  # +1 same, -1 opposite, 0 not yet resolved
-    function Tangent(a::CurveId, b::CurveId, sense::Integer)
+    at::Union{PointId,Nothing}
+    function Tangent(a::CurveId, b::CurveId, sense::Integer, at::Union{PointId,Nothing} = nothing)
         a isa LinearId && b isa LinearId && throw(ArgumentError("two lines cannot be tangent; use Collinear"))
         sense in (-1, 0, 1) || throw(ArgumentError("sense must be -1, 0 or 1"))
-        new(a, b, sense)
+        new(a, b, sense, at)
     end
 end
-function Tangent(a::CurveId, b::CurveId; sense::Symbol = :auto)
+function Tangent(a::CurveId, b::CurveId; sense::Symbol = :auto, at::Union{PointId,Nothing} = nothing)
     sense in (:auto, :same, :opposite) || throw(ArgumentError("sense must be :auto, :same or :opposite"))
-    Tangent(a, b, sense == :same ? 1 : sense == :opposite ? -1 : 0)
+    Tangent(a, b, sense == :same ? 1 : sense == :opposite ? -1 : 0, at)
 end
 
 """
@@ -269,7 +276,7 @@ _normalize(s::Sketch, c::Diameter) = Diameter{Float64}(c.c, _positive(_len(s, c.
 _normalize(s::Sketch, c::Fix) = isempty(c.values) ? Fix(c.e, s.x[_params(s, c.e)]) : c
 function _normalize(s::Sketch, c::Tangent)
     c.sense != 0 && return c
-    same, opp = Tangent(c.a, c.b, 1), Tangent(c.a, c.b, -1)
+    same, opp = Tangent(c.a, c.b, 1, c.at), Tangent(c.a, c.b, -1, c.at)
     abs(_res(s.x, s, same)[1]) <= abs(_res(s.x, s, opp)[1]) ? same : opp
 end
 
@@ -428,7 +435,32 @@ function _res(x, s::Sketch, c::Angle)
     (2 * _wedge(e, d2) / max(1 + _dot(e, d2), 1e-9),)
 end
 
+_ends(s::Sketch, id::Union{SegmentId,ArcId}) = endpoints(s, id)
+_ends(s::Sketch, ::Union{LineId,CircleId}) = ()
+function _shared_end(s::Sketch, a, b)
+    for p in _ends(s, a)
+        p in _ends(s, b) && return p
+    end
+    nothing
+end
+
 function _res(x, s::Sketch, c::Tangent)
+    # Curves joined at a shared end point: the Lie product has a vanishing gradient at
+    # such a contact (distance and radius change together to first order), so use the
+    # equivalent first-order condition instead: the radius is perpendicular to the line,
+    # or both centers are collinear with the contact point.
+    P = c.at === nothing ? _shared_end(s, c.a, c.b) : c.at
+    if P !== nothing
+        p = _xy(x, s, P)
+        if c.a isa LinearId || c.b isa LinearId
+            l, r = c.a isa LinearId ? (c.a, c.b) : (c.b, c.a)
+            m = _center(x, s, r)
+            return (_dot((p[1] - m[1], p[2] - m[2]), _dir(x, s, l)),)
+        end
+        m1, m2 = _center(x, s, c.a), _center(x, s, c.b)
+        u, v = (p[1] - m1[1], p[2] - m1[2]), (p[1] - m2[1], p[2] - m2[2])
+        return (_wedge(u, v) / (hypot(v...) + 1e-12),)
+    end
     σ = c.sense == 0 ? 1 : c.sense
     a, b = c.a isa LinearId ? (c.a, c.b) : (c.b, c.a)
     A, B = _cycle(x, s, a), _cycle(x, s, b)

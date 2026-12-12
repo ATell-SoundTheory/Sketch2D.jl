@@ -13,6 +13,8 @@ using CliffordGeometry
 import CliffordGeometry: coordinates, center, radius, direction, distance, midpoint, meet
 import JSON
 import ForwardDiff
+using Constructions: Construction, place!, construct!, modify!
+import Constructions
 import CliffordAlgebras
 
 export Sketch, Id, PointId, LineId, SegmentId, CircleId, ArcId, kind
@@ -24,12 +26,19 @@ export Constraint, ConstraintId, constrain!, constraints, value, value!, residua
 export Coincident, PointOn, Midpoint, Horizontal, Vertical, Parallel, Perpendicular, Collinear, Angle, Tangent
 export Concentric, Equal, Symmetry, Distance, HorizontalDistance, VerticalDistance, Radius, Diameter, Fix
 export SolveResult, solve!, drag!, dof, constrained_status
+export split!, trim!, extend!, fillet!, chamfer!, mirror!, linear_pattern!, circular_pattern!
+export tangent_lines, tangent_line!, tangent_circles, tangent_circle!
+export Shape, SegmentShape, ArcShape, CircleShape, shape
+export Feature, FeatureId, features, geometry, mirror, linear_pattern, circular_pattern, fillet, chamfer
+export MirrorFeature, LinearPatternFeature, CircularPatternFeature, FilletFeature, ChamferFeature
 export todict, fromdict, write_json, read_json, svg, write_svg
 
 include("document.jl")
 include("geometry.jl")
 include("constraints.jl")
 include("solver.jl")
+include("operations.jl")
+include("features.jl")
 include("io/json.jl")
 include("io/svg.jl")
 

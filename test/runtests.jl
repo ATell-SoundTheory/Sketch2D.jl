@@ -13,5 +13,7 @@ qapprox(a::AbstractVector, b::AbstractVector; atol = 1e-9u"mm") = length(a) == l
     include("document.jl")
     include("geometry.jl")
     include("solver.jl")
+    include("operations.jl")
+    include("features.jl")
     include("io.jl")
 end

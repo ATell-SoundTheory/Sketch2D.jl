@@ -24,8 +24,10 @@ Base.show(io::IO, id::Id{K}) where {K} = print(io, K, '#', id.n)
 
 abstract type Entity end
 abstract type Constraint end
+abstract type Feature end
 
 const ConstraintId = Id{:constraint}
+const FeatureId = Id{:feature}
 
 # Each entity stores the indices of its parameters in the sketch's parameter vector and
 # the ids of the entities it is built from.
@@ -88,16 +90,18 @@ mutable struct Sketch{U<:Unitful.Units}
     x::Vector{Float64}
     entities::Dict{Int,Entity}
     constraints::Dict{Int,Constraint}
+    features::Dict{Int,Feature}
     next::Int
+    cache::Any                  # evaluated feature graph, see features.jl
     function Sketch(; unit::Unitful.Units = u"mm")
         dimension(unit) == dimension(u"m") || throw(ArgumentError("sketch unit must be a length unit, got $unit"))
-        new{typeof(unit)}(unit, Float64[], Dict{Int,Entity}(), Dict{Int,Constraint}(), 1)
+        new{typeof(unit)}(unit, Float64[], Dict{Int,Entity}(), Dict{Int,Constraint}(), Dict{Int,Feature}(), 1, nothing)
     end
 end
 
 function Base.copy(s::Sketch)
     t = Sketch(; unit = s.unit)
-    t.x, t.entities, t.constraints, t.next = copy(s.x), copy(s.entities), copy(s.constraints), s.next
+    t.x, t.entities, t.constraints, t.features, t.next = copy(s.x), copy(s.entities), copy(s.constraints), copy(s.features), s.next
     t
 end
 
@@ -107,7 +111,8 @@ function Base.show(io::IO, s::Sketch)
         counts[_kind(e)] = get(counts, _kind(e), 0) + 1
     end
     isempty(s.constraints) || (counts[:constraint] = length(s.constraints))
-    parts = ["$(counts[k]) $(k)$(counts[k] == 1 ? "" : "s")" for k in (:point, :line, :segment, :circle, :arc, :constraint) if haskey(counts, k)]
+    isempty(s.features) || (counts[:feature] = length(s.features))
+    parts = ["$(counts[k]) $(k)$(counts[k] == 1 ? "" : "s")" for k in (:point, :line, :segment, :circle, :arc, :constraint, :feature) if haskey(counts, k)]
     print(io, "Sketch(", s.unit, isempty(parts) ? "" : ": " * join(parts, ", "), ")")
 end
 
@@ -190,6 +195,7 @@ function Base.delete!(s::Sketch, id::Id; cascade::Bool = false)
     end
     delete!(s.entities, id.n)
     filter!(((_, c),) -> id ∉ _constrained(c), s.constraints)
+    _drop_features!(s, id)
     s
 end
 

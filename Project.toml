@@ -1,0 +1,31 @@
+name = "Sketch2D"
+uuid = "b7d20295-e3db-4c17-b573-870d54b8160c"
+authors = ["Andreas Tell <atell@soundtheory.com> and contributors"]
+version = "0.1.0-DEV"
+
+[deps]
+CliffordAlgebras = "ca841f6f-225c-4bbd-a467-7a3512dfa6f6"
+CliffordGeometry = "b654d772-39b8-4824-a9e5-f8dff7cd422e"
+Constructions = "6088ff20-74c6-4044-b5d5-b0edd2c291ce"
+ForwardDiff = "f6369f11-7733-5829-9624-2563aa707210"
+LinearAlgebra = "37e2e46d-f89d-539d-b4ee-838fcccc9c8e"
+Unitful = "1986cc42-f94f-5a68-af5c-568840ba703d"
+
+[sources]
+CliffordGeometry = {url = "https://github.com/ATell-SoundTheory/CliffordGeometry.jl"}
+Constructions = {url = "https://github.com/ATell-SoundTheory/Constructions.jl"}
+
+[compat]
+CliffordAlgebras = "0.3"
+CliffordGeometry = "0.1"
+Constructions = "1"
+ForwardDiff = "0.10, 1"
+LinearAlgebra = "1"
+Unitful = "1"
+julia = "1.10"
+
+[extras]
+Test = "8dfed614-e22c-5e08-85e1-65c5234f0b40"
+
+[targets]
+test = ["Test"]

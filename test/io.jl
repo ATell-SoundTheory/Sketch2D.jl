@@ -37,4 +37,10 @@
     # a clockwise lower half arc drawn with SVG's positive sweep flag after the y flip
     @test occursin(r"A [\d.]+ [\d.]+ 0 0 1", str)
     @test occursin("<svg", svg(Sketch()))
+    # entities referring to points created after them (e.g. after a fillet)
+    u = Sketch()
+    a, b, c = point!(u, 0, 0), point!(u, 10, 0), point!(u, 10, 10)
+    e1, e2 = segment!(u, a, b), segment!(u, b, c)
+    fillet!(u, e1, e2; radius = 2)
+    @test todict(read_json(IOBuffer(sprint(write_json, u)))) == todict(u)
 end

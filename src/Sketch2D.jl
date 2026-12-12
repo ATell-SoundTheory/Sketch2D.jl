@@ -10,7 +10,9 @@ using LinearAlgebra
 using Unitful
 using Unitful: @u_str, dimension
 using CliffordGeometry
-import CliffordGeometry: coordinates, center, radius, direction, distance, midpoint, meet
+import CliffordGeometry: coordinates, center, radius, direction, distance, midpoint, meet, area, centroid, perimeter
+import CliffordGeometry.LSG2D: offset
+import CliffordGeometry: draw, draw!
 import JSON
 import ForwardDiff
 using Constructions: Construction, place!, construct!, modify!
@@ -31,7 +33,9 @@ export tangent_lines, tangent_line!, tangent_circles, tangent_circle!
 export Shape, SegmentShape, ArcShape, CircleShape, shape
 export Feature, FeatureId, features, geometry, mirror, linear_pattern, circular_pattern, fillet, chamfer
 export MirrorFeature, LinearPatternFeature, CircularPatternFeature, FilletFeature, ChamferFeature
-export todict, fromdict, write_json, read_json, svg, write_svg
+export Profile, Region, profiles, regions, area, centroid, perimeter, winding, offset, OffsetFeature
+export draw, draw!
+export todict, fromdict, write_json, read_json, svg, write_svg, write_dxf
 
 include("document.jl")
 include("geometry.jl")
@@ -39,7 +43,10 @@ include("constraints.jl")
 include("solver.jl")
 include("operations.jl")
 include("features.jl")
+include("topology.jl")
+include("offset.jl")
 include("io/json.jl")
 include("io/svg.jl")
+include("io/dxf.jl")
 
 end

@@ -56,7 +56,7 @@ const _CONSTRAINT_TYPES = Dict{String,DataType}(
         VerticalDistance, Radius, Diameter, Fix))
 
 const _FEATURE_TYPES = Dict{String,DataType}(string(nameof(T)) => T for T in (MirrorFeature, LinearPatternFeature,
-    CircularPatternFeature, FilletFeature, ChamferFeature))
+    CircularPatternFeature, FilletFeature, ChamferFeature, OffsetFeature))
 
 function _resolve(s::Sketch, n::Integer, owner)
     e = get(s.entities, Int(n), nothing)
@@ -115,7 +115,8 @@ function fromdict(d::AbstractDict)
     v <= FORMAT_VERSION || throw(ArgumentError("document version $v is newer than supported version $FORMAT_VERSION"))
     s = Sketch(; unit = Unitful.uparse(d["unit"]))
     maxid = 0
-    for ed in sort(d["entities"]; by = e -> e["id"])
+    # points first: edits such as fillets make older entities refer to newer points
+    for ed in sort(d["entities"]; by = e -> (e["type"] != "point", e["id"]))
         n = Int(ed["id"])
         haskey(s.entities, n) && throw(ArgumentError("duplicate entity id $n"))
         c = Bool(get(ed, "construction", false))

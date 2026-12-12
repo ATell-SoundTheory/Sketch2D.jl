@@ -23,6 +23,9 @@ kind(::Id{K}) where {K} = K
 Base.show(io::IO, id::Id{K}) where {K} = print(io, K, '#', id.n)
 
 abstract type Entity end
+abstract type Constraint end
+
+const ConstraintId = Id{:constraint}
 
 # Each entity stores the indices of its parameters in the sketch's parameter vector and
 # the ids of the entities it is built from.
@@ -84,21 +87,27 @@ mutable struct Sketch{U<:Unitful.Units}
     unit::U
     x::Vector{Float64}
     entities::Dict{Int,Entity}
+    constraints::Dict{Int,Constraint}
     next::Int
     function Sketch(; unit::Unitful.Units = u"mm")
         dimension(unit) == dimension(u"m") || throw(ArgumentError("sketch unit must be a length unit, got $unit"))
-        new{typeof(unit)}(unit, Float64[], Dict{Int,Entity}(), 1)
+        new{typeof(unit)}(unit, Float64[], Dict{Int,Entity}(), Dict{Int,Constraint}(), 1)
     end
 end
 
-Base.copy(s::Sketch) = (t = Sketch(; unit = s.unit); t.x = copy(s.x); t.entities = copy(s.entities); t.next = s.next; t)
+function Base.copy(s::Sketch)
+    t = Sketch(; unit = s.unit)
+    t.x, t.entities, t.constraints, t.next = copy(s.x), copy(s.entities), copy(s.constraints), s.next
+    t
+end
 
 function Base.show(io::IO, s::Sketch)
     counts = Dict{Symbol,Int}()
     for e in values(s.entities)
         counts[_kind(e)] = get(counts, _kind(e), 0) + 1
     end
-    parts = ["$(counts[k]) $(k)$(counts[k] == 1 ? "" : "s")" for k in (:point, :line, :segment, :circle, :arc) if haskey(counts, k)]
+    isempty(s.constraints) || (counts[:constraint] = length(s.constraints))
+    parts = ["$(counts[k]) $(k)$(counts[k] == 1 ? "" : "s")" for k in (:point, :line, :segment, :circle, :arc, :constraint) if haskey(counts, k)]
     print(io, "Sketch(", s.unit, isempty(parts) ? "" : ": " * join(parts, ", "), ")")
 end
 
@@ -168,8 +177,9 @@ end
 """
     delete!(s::Sketch, id; cascade = false)
 
-Remove an entity. Throws an `ArgumentError` if other entities are built from it, unless
-`cascade = true`, which removes those as well.
+Remove an entity together with the constraints that refer to it. Throws an
+`ArgumentError` if other entities are built from it, unless `cascade = true`, which
+removes those as well.
 """
 function Base.delete!(s::Sketch, id::Id; cascade::Bool = false)
     haskey(s, id) || throw(KeyError(id))
@@ -179,6 +189,7 @@ function Base.delete!(s::Sketch, id::Id; cascade::Bool = false)
         foreach(d -> haskey(s, d) && delete!(s, d; cascade = true), deps)
     end
     delete!(s.entities, id.n)
+    filter!(((_, c),) -> id ∉ _constrained(c), s.constraints)
     s
 end
 

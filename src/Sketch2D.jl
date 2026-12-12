@@ -12,6 +12,7 @@ using Unitful: @u_str, dimension
 using CliffordGeometry
 import CliffordGeometry: coordinates, center, radius, direction, distance, midpoint, meet
 import JSON
+import ForwardDiff
 import CliffordAlgebras
 
 export Sketch, Id, PointId, LineId, SegmentId, CircleId, ArcId, kind
@@ -19,10 +20,16 @@ export point!, line!, segment!, circle!, arc!, move!, radius!, angle!, construct
 export entities, dependents, isconstruction, endpoints, point, sweep
 export coordinates, center, radius, direction, distance, midpoint
 export pga, cga, cycle, intersections, closest_point, hit, boundingbox
+export Constraint, ConstraintId, constrain!, constraints, value, value!, residual
+export Coincident, PointOn, Midpoint, Horizontal, Vertical, Parallel, Perpendicular, Collinear, Angle, Tangent
+export Concentric, Equal, Symmetry, Distance, HorizontalDistance, VerticalDistance, Radius, Diameter, Fix
+export SolveResult, solve!, drag!, dof, constrained_status
 export todict, fromdict, write_json, read_json, svg, write_svg
 
 include("document.jl")
 include("geometry.jl")
+include("constraints.jl")
+include("solver.jl")
 include("io/json.jl")
 include("io/svg.jl")
 

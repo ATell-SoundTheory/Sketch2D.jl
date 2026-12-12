@@ -26,7 +26,45 @@ function todict(s::Sketch)
         e.construction && (d["construction"] = true)
         push!(ents, d)
     end
-    Dict{String,Any}("format" => "Sketch2D", "version" => FORMAT_VERSION, "unit" => string(s.unit), "entities" => ents)
+    cons = Dict{String,Any}[]
+    for n in sort!(collect(keys(s.constraints)))
+        c = s.constraints[n]
+        d = Dict{String,Any}("id" => n, "type" => string(nameof(typeof(c))))
+        for f in fieldnames(typeof(c))
+            v = getfield(c, f)
+            d[string(f)] = v isa Id ? v.n : v
+        end
+        push!(cons, d)
+    end
+    Dict{String,Any}("format" => "Sketch2D", "version" => FORMAT_VERSION, "unit" => string(s.unit), "entities" => ents,
+                     "constraints" => cons)
+end
+
+const _CONSTRAINT_TYPES = Dict{String,DataType}(
+    string(nameof(T)) => (T isa UnionAll ? T{Float64} : T) for T in (Coincident, PointOn, Midpoint, Horizontal, Vertical,
+        Parallel, Perpendicular, Collinear, Angle, Tangent, Concentric, Equal, Symmetry, Distance, HorizontalDistance,
+        VerticalDistance, Radius, Diameter, Fix))
+
+function _constraint(s::Sketch, d::AbstractDict)
+    T = get(_CONSTRAINT_TYPES, d["type"]) do
+        throw(ArgumentError("unknown constraint type $(d["type"])"))
+    end
+    args = map(fieldnames(T)) do f
+        v = d[string(f)]
+        FT = fieldtype(T, f)
+        if v isa Integer && typeintersect(FT, Id) !== Union{}
+            e = get(s.entities, Int(v), nothing)
+            e === nothing && throw(ArgumentError("constraint $(d["id"]) refers to missing entity $v"))
+            _id(Int(v), e)
+        elseif v isa AbstractVector
+            Float64.(v)
+        elseif v isa Real && FT == Float64
+            Float64(v)
+        else
+            v
+        end
+    end
+    T(args...)
 end
 
 """
@@ -59,6 +97,12 @@ function fromdict(d::AbstractDict)
         else
             throw(ArgumentError("unknown entity type $t"))
         end
+        maxid = max(maxid, n)
+    end
+    for cd in sort(get(d, "constraints", Any[]); by = c -> c["id"])
+        n = Int(cd["id"])
+        (haskey(s.entities, n) || haskey(s.constraints, n)) && throw(ArgumentError("duplicate id $n"))
+        s.constraints[n] = _validate(s, _constraint(s, cd))
         maxid = max(maxid, n)
     end
     s.next = maxid + 1

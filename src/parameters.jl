@@ -229,15 +229,19 @@ function _eval(env::_Env, x)
         a, b = _unify(a, b, h == :+ ? "add" : "subtract")
         return _Q(h == :+ ? a.v + b.v : a.v - b.v, a.L, a.A, a.free && b.free, a, b)
     elseif h == :*
-        return _Q(a.v * b.v, a.L + b.L, a.A + b.A, a.free && b.free, a, b)
+        return _Q(a.v * b.v, a.L + b.L, _absorb(a.L + b.L, a.A + b.A), a.free && b.free, a, b)
     elseif h == :/
-        return _Q(a.v / b.v, a.L - b.L, a.A - b.A, a.free && b.free, a, b)
+        return _Q(a.v / b.v, a.L - b.L, _absorb(a.L - b.L, a.A - b.A), a.free && b.free, a, b)
     else
         _dims(b) == (0, 0) || throw(ArgumentError("an exponent must be a number, not $(_describe(b))"))
         _dims(a) != (0, 0) && !isinteger(b.v) && throw(ArgumentError("$(_describe(a)) can only be raised to a whole power"))
         return _Q(a.v^b.v, a.L * Int(isinteger(b.v) ? b.v : 0), a.A * Int(isinteger(b.v) ? b.v : 0), a.free && b.free, a, b)
     end
 end
+
+# Radians are ratios of lengths: next to a length they drop out, so that the arc length
+# r * θ is a length (an angle on its own is still not a length).
+_absorb(L, A) = L == 0 ? A : 0
 
 function _call(f, args::Vector{_Q})
     n = length(args)
@@ -400,6 +404,8 @@ function _rewrite!(s::Sketch, old, new)
     for (n, ex) in s.fexprs
         s.fexprs[n] = Dict(k => _rename(e, old, new) for (k, e) in ex)
     end
+    s.configurations = [c => Dict((k == old && _isname(new) ? String(new) : k) => _rename(e, old, new) for (k, e) in vals)
+                        for (c, vals) in s.configurations]
 end
 
 # a value as expression text, e.g. "(12.5 mm)" or "(30 deg)"
@@ -478,7 +484,8 @@ Expressions use `+ - * / ^`, parentheses, `pi`, the functions `sqrt`, `abs`, `mi
 `sin`, `cos`, `tan`, `asin`, `acos`, `atan` (also `atan(y, x)`), names, and units after
 numbers or parenthesized expressions: lengths (`mm`, `cm`, `m`, `in`, `inch`, `ft`, …)
 and angles (`deg`, `°`, `rad`), e.g. `"width / 2 - 3 mm"` or `"2 * atan(h, w)"`. Lengths
-and angles cannot be added, and a length cannot be used where an angle is expected. A
+and angles cannot be added, and a length cannot be used where an angle is expected; a
+length times an angle is a length (in radians), e.g. the arc length `"r * 90°"`. A
 plain number takes the unit it is combined with: the sketch unit next to a length, degrees
 next to an angle or in `sin`, `cos` and `tan`. So `"80"` is 80 mm for a length and 80° for
 an angle.
@@ -583,5 +590,49 @@ function Base.delete!(s::Sketch, name::AbstractString)
     users = _users(s, name)
     isempty(users) || throw(ArgumentError("$name is used by $(join(users, ", "))"))
     deleteat!(s.parameters, k)
+    s.configurations = [c => filter(((p, _),) -> p != name, vals) for (c, vals) in s.configurations]
     s
 end
+
+# --- configurations ----------------------------------------------------------------------
+
+"""
+    configuration!(s, name) -> name
+    apply!(s, name) -> s
+    configurations(s) -> Vector{String}
+    configuration(s, name) -> Dict{String,String}
+    delete_configuration!(s, name)
+
+Named sets of parameter values, e.g. the sizes of a part family. `configuration!` saves
+(or overwrites) the current expressions of all parameters under `name`; `apply!` sets the
+parameters to a saved set (parameters added since keep their values) and updates the
+dimensions and features that use them; call [`solve!`](@ref) afterwards.
+"""
+function configuration!(s::Sketch, name::AbstractString)
+    isempty(strip(name)) && throw(ArgumentError("a configuration needs a name"))
+    vals = Dict(p.name => p.expr for p in s.parameters)
+    k = findfirst(c -> c.first == name, s.configurations)
+    k === nothing ? push!(s.configurations, String(name) => vals) : (s.configurations[k] = String(name) => vals)
+    String(name)
+end
+configurations(s::Sketch) = [c.first for c in s.configurations]
+function configuration(s::Sketch, name::AbstractString)
+    k = findfirst(c -> c.first == name, s.configurations)
+    k === nothing && throw(ArgumentError("unknown configuration \"$name\""))
+    copy(s.configurations[k].second)
+end
+function apply!(s::Sketch, name::AbstractString)
+    vals = configuration(s, name)
+    _transaction(s) do
+        s.parameters = [Parameter(p.name, p.kind, get(vals, p.name, p.expr)) for p in s.parameters]
+        _recompute!(s)
+    end
+    s
+end
+function delete_configuration!(s::Sketch, name::AbstractString)
+    configuration(s, name)
+    filter!(c -> c.first != name, s.configurations)
+    s
+end
+# whether the parameters currently have the values of a configuration
+_isactive(s::Sketch, vals) = all(p -> get(vals, p.name, p.expr) == p.expr, s.parameters)

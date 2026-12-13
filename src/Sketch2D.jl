@@ -30,6 +30,7 @@ export Constraint, ConstraintId, constrain!, constraints, value, value!, residua
 export Coincident, PointOn, Midpoint, Horizontal, Vertical, Parallel, Perpendicular, Collinear, Angle, Tangent
 export Concentric, Equal, Symmetry, Distance, HorizontalDistance, VerticalDistance, Radius, Diameter, Fix
 export Parameter, parameter!, parameter, parameters, expression, evaluate, dimname, rename!, reference!, isreference
+export configuration!, configuration, configurations, apply!, delete_configuration!
 export SolveResult, solve!, drag!, dof, constrained_status
 export split!, trim!, extend!, fillet!, chamfer!, mirror!, linear_pattern!, circular_pattern!
 export tangent_lines, tangent_line!, tangent_circles, tangent_circle!

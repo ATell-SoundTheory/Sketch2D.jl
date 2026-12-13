@@ -116,3 +116,14 @@ row = linear_pattern(p, [hole], ("(width - 16) / (holes - 1)", 0), "holes")
 parameter!(p, "holes", "5")
 value(p, row, :n), value(p, row, :dx)
 ```
+
+Named sets of parameter values, such as the sizes of a part family, are saved with
+[`configuration!`](@ref) and applied with [`apply!`](@ref):
+
+```@example cs
+configuration!(p, "five holes")
+parameter!(p, "holes", "3")
+configuration!(p, "three holes")
+apply!(p, "five holes")
+value(p, row, :n)
+```

@@ -88,6 +88,8 @@ function state(s::Sketch; status::Union{Nothing,AbstractDict} = nothing)
     end
     Dict{String,Any}("unit" => string(s.unit),
                      "parameters" => _parameterviews(s),
+                     "configurations" => Any[Dict{String,Any}("name" => c, "values" => copy(v), "active" => _isactive(s, v))
+                                             for (c, v) in s.configurations],
                      "entities" => ents,
                      "constraints" => Dict{String,Any}(string(c.n) => _constraintview(s, c) for c in constraints(s)),
                      "features" => Dict{String,Any}(string(f.n) => _featureview(s, f) for f in features(s)))
@@ -108,6 +110,7 @@ function changes(old::AbstractDict, new::AbstractDict)
     end
     old["unit"] == new["unit"] || (out["unit"] = new["unit"])
     get(old, "parameters", nothing) == new["parameters"] || (out["parameters"] = new["parameters"])
+    get(old, "configurations", nothing) == new["configurations"] || (out["configurations"] = new["configurations"])
     out
 end
 
@@ -205,8 +208,10 @@ const _COMMANDS = Dict{String,Function}(
     "move" => (s, a) -> move!(s, _entity(s, _arg(a, "id"))::PointId, _num(_arg(a, "x")), _num(_arg(a, "y"))),
     "construction" => (s, a) -> construction!(s, _entity(s, _arg(a, "id")), get(a, "value", true)),
     "constrain" => (s, a) -> (spec = _arg(a, "constraint");
-                              constrain!(s, _validate(s, _constraint(s, spec)); reference = Bool(get(spec, "reference", false)),
-                                         name = haskey(spec, "name") ? string(spec["name"]) : nothing)),
+                              id = constrain!(s, _validate(s, _constraint(s, spec)); reference = Bool(get(spec, "reference", false)),
+                                              name = haskey(spec, "name") ? string(spec["name"]) : nothing);
+                              haskey(spec, "place") && placement!(s, id, spec["place"]);
+                              id),
     "delete_constraint" => (s, a) -> (delete!(s, ConstraintId(Int(_arg(a, "id")))); nothing),
     "set_value" => (s, a) -> _setvalue!(s, a),
     "reference" => (s, a) -> reference!(s, ConstraintId(Int(_arg(a, "id"))), Bool(get(a, "value", true))),
@@ -214,6 +219,9 @@ const _COMMANDS = Dict{String,Function}(
                                                              kind = haskey(a, "kind") ? Symbol(a["kind"]) : nothing)),
     "delete_parameter" => (s, a) -> (delete!(s, string(_arg(a, "name"))); nothing),
     "rename" => (s, a) -> rename!(s, string(_arg(a, "old")), string(_arg(a, "new"))),
+    "save_configuration" => (s, a) -> configuration!(s, string(_arg(a, "name"))),
+    "apply_configuration" => (s, a) -> (apply!(s, string(_arg(a, "name"))); nothing),
+    "delete_configuration" => (s, a) -> (delete_configuration!(s, string(_arg(a, "name"))); nothing),
     "place" => (s, a) -> placement!(s, ConstraintId(Int(_arg(a, "id"))), _arg(a, "place")),
     "split" => (s, a) -> split!(s, _entity(s, _arg(a, "id")), _pointarg(s, _arg(a, "at"))),
     "trim" => (s, a) -> trim!(s, _entity(s, _arg(a, "id")), _xyarg(_arg(a, "at"))),
@@ -249,11 +257,14 @@ Editing operations: `point`, `line`, `segment`, `circle`, `arc`, `delete`, `move
 `construction`, `place` (`id`, `place`: where a dimension is drawn, see [`placement!`](@ref)),
 `constrain` (with a `"constraint"` specification as in JSON documents,
 e.g. `{"type": "Tangent", "a": 3, "b": 7}`; dimension values may be expressions, and
-`"reference": true` makes a measuring dimension, `"name"` names it), `delete_constraint`,
+`"reference": true` makes a measuring dimension, `"name"` names it and `"place"` places it),
+`delete_constraint`,
 `set_value` (`id`, `value`: a number or an expression; `name` renames the dimension, and
 for a feature `field` says which value, see [`value!`](@ref)), `reference` (`id`, `value`),
 `parameter` (`name`, `expr`, `kind`: create or change a parameter, see [`parameter!`](@ref)),
-`delete_parameter` (`name`), `rename` (`old`, `new`: a parameter or dimension), `split`,
+`delete_parameter` (`name`), `rename` (`old`, `new`: a parameter or dimension),
+`save_configuration`, `apply_configuration`, `delete_configuration` (`name`, see
+[`configuration!`](@ref)), `split`,
 `trim`, `extend`, `fillet`, `chamfer`, `mirror`, `linear_pattern`, `circular_pattern`,
 `tangent_line`, `tangent_circle`, `feature` (with a `"feature"` specification) and
 `delete_feature`.

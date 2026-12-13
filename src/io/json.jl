@@ -51,7 +51,8 @@ function todict(s::Sketch)
     Dict{String,Any}("format" => "Sketch2D", "version" => FORMAT_VERSION, "unit" => string(s.unit), "next" => s.next, "entities" => ents,
                      "constraints" => cons, "features" => feats,
                      "placements" => Dict{String,Any}(string(n) => copy(p) for (n, p) in s.placements),
-                     "parameters" => Any[Dict{String,Any}("name" => p.name, "kind" => string(p.kind), "expr" => p.expr) for p in s.parameters])
+                     "parameters" => Any[Dict{String,Any}("name" => p.name, "kind" => string(p.kind), "expr" => p.expr) for p in s.parameters],
+                     "configurations" => Any[Dict{String,Any}("name" => c, "values" => copy(v)) for (c, v) in s.configurations])
 end
 
 # the extras of a dimension, as stored in documents and shown to front ends
@@ -192,6 +193,9 @@ function fromdict(d::AbstractDict)
         kind in _KINDS || throw(ArgumentError("unknown parameter kind $kind"))
         push!(s.parameters, Parameter(name, kind, string(pd["expr"])))
         _parse(s, pd["expr"])
+    end
+    for cd in get(d, "configurations", Any[])
+        push!(s.configurations, string(cd["name"]) => Dict{String,String}(string(k) => string(v) for (k, v) in cd["values"]))
     end
     for fd in sort(get(d, "features", Any[]); by = f -> f["id"])
         n = Int(fd["id"])

@@ -20,6 +20,8 @@
     @test evaluate(s, "45"; kind = :angle) ≈ π / 4 * u"rad"
     @test evaluate(s, "atan(wall, wall) + 5") ≈ 50u"°"
     @test evaluate(s, "(1 + 1) inch") ≈ 50.8u"mm"
+    @test evaluate(s, "wall * (90 deg)") ≈ 5π * u"mm"           # arc length
+    @test_throws ArgumentError evaluate(s, "90 deg"; kind = :length)
     for bad in ("width + 3 deg", "sqrt(width)", "wall^0.5", "2 * (", "nope", "1 +* 2", "width # 2")
         @test_throws ArgumentError evaluate(s, bad)
     end
@@ -68,7 +70,9 @@
     @test run("evaluate"; expr = "2 * h")["result"] ≈ π / 3
     @test !run("parameter"; name = "h", expr = "3 mm")["ok"]
     p, q = run("point"; x = 0, y = 0)["result"], run("point"; x = 10, y = 0)["result"]
-    k = run("constrain"; constraint = Dict("type" => "Distance", "a" => p, "b" => q, "d" => "12", "name" => "gap"))["result"]
+    k = run("constrain"; constraint = Dict("type" => "Distance", "a" => p, "b" => q, "d" => "12", "name" => "gap",
+                                              "place" => Dict("offset" => 4)))["result"]
+    @test ed.last["constraints"][string(k)]["place"] == Dict("offset" => 4.0)
     @test ed.last["constraints"][string(k)]["name"] == "gap" && ed.last["entities"][string(q)]["xy"][1] - ed.last["entities"][string(p)]["xy"][1] ≈ 12
     m = run("constrain"; constraint = Dict("type" => "HorizontalDistance", "a" => p, "b" => q, "reference" => true))["result"]
     @test ed.last["constraints"][string(m)]["reference"] && ed.last["constraints"][string(m)]["d"] ≈ 12
@@ -129,4 +133,36 @@ end
     run("set_value"; id = rc.n, value = "5", name = "corner")
     @test ed.last["constraints"][string(rc.n)]["name"] == "corner" && ed.last["constraints"][string(rc.n)]["r"] ≈ 5
     @test !run("set_value"; id = f, field = "nope", value = 1)["ok"]
+end
+
+@testset "configurations" begin
+    s = Sketch()
+    a, b = point!(s, 0, 0), point!(s, 10, 0)
+    ab = segment!(s, a, b)
+    constrain!(s, Fix(a), Horizontal(ab))
+    parameter!(s, "len", "20")
+    parameter!(s, "half", "len / 2")
+    k = constrain!(s, Distance(ab, "len"))
+    configuration!(s, "small")
+    parameter!(s, "len", "50")
+    configuration!(s, "large")
+    @test configurations(s) == ["small", "large"]
+    apply!(s, "small")
+    solve!(s)
+    @test value(s, k) ≈ 20u"mm" && distance(s, b, coordinates(s, a)) ≈ 20u"mm"
+    rename!(s, "len", "length")
+    @test configuration(s, "large") == Dict("length" => "50", "half" => "length / 2")
+    apply!(s, "large")
+    @test parameter(s, "half") ≈ 25u"mm"
+    t = read_json(IOBuffer(sprint(write_json, s)))
+    @test configurations(t) == ["small", "large"] && configuration(t, "small")["length"] == "20"
+    delete_configuration!(s, "small")
+    @test configurations(s) == ["large"]
+    ed = Editor(s)
+    r = execute!(ed, Dict{String,Any}("op" => "save_configuration", "name" => "medium"))
+    @test r["ok"] && [c["active"] for c in ed.last["configurations"]] == [true, true]
+    execute!(ed, Dict{String,Any}("op" => "parameter", "name" => "length", "expr" => "35"))
+    @test !any(c["active"] for c in ed.last["configurations"])
+    execute!(ed, Dict{String,Any}("op" => "apply_configuration", "name" => "large"))
+    @test ed.last["parameters"][1]["value"] ≈ 50
 end

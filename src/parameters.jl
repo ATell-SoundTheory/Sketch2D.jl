@@ -634,5 +634,10 @@ function delete_configuration!(s::Sketch, name::AbstractString)
     filter!(c -> c.first != name, s.configurations)
     s
 end
+@doc (@doc configuration!) apply!
+@doc (@doc configuration!) configurations
+@doc (@doc configuration!) configuration
+@doc (@doc configuration!) delete_configuration!
+
 # whether the parameters currently have the values of a configuration
 _isactive(s::Sketch, vals) = all(p -> get(vals, p.name, p.expr) == p.expr, s.parameters)

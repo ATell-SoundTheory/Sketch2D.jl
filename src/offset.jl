@@ -123,7 +123,7 @@ following the sketch as it changes (e.g. a tool path or a wall thickness).
 """
 function offset(s::Sketch, ids::AbstractVector{<:Id}, d; join::Symbol = :round)
     join in (:round, :miter) || throw(ArgumentError("join must be :round or :miter"))
-    _addfeature!(s, OffsetFeature(collect(Id, ids), _len(s, d), join))
+    _withexprs!(s, OffsetFeature(collect(Id, ids), _fval(s, d, :length, "distance"), join), :distance => d)
 end
 
 function _evaluate(s::Sketch, f::OffsetFeature, inputs)

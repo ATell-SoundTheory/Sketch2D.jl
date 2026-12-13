@@ -261,7 +261,7 @@ The fillet center is found with Lie sphere geometry: it lies on the Laguerre off
 both oriented curves by the radius.
 """
 function fillet!(s::Sketch, a::Union{SegmentId,ArcId}, b::Union{SegmentId,ArcId}; radius, corner::Union{Nothing,PointId} = nothing)
-    r = _positive(_len(s, radius), "radius")
+    r = _positive(_fval(s, radius, :length, "radius"), "radius")
     P, ia, ib = _corner(s, a, b, corner)
     m, ta, tb, ccw = _fillet_geometry(s, a, b, r, P)
     c = isconstruction(s, a) && isconstruction(s, b)
@@ -271,6 +271,7 @@ function fillet!(s::Sketch, a::Union{SegmentId,ArcId}, b::Union{SegmentId,ArcId}
     _set_endpoint!(s, b, ib, pb; cleanup = false)
     construction!(s, P)
     cs = constrain!(s, PointOn(P, a), PointOn(P, b), Tangent(a, arc), Tangent(b, arc), Radius(arc, r))
+    radius isa AbstractString && value!(s, cs[end], radius)
     arc, cs[end]
 end
 
@@ -289,7 +290,7 @@ Cut the corner between two segments with a straight segment starting `distance` 
 geometry, and the two distances become `Distance` dimensions.
 """
 function chamfer!(s::Sketch, a::SegmentId, b::SegmentId; distance, distance2 = distance, corner::Union{Nothing,PointId} = nothing)
-    d1, d2 = _positive(_len(s, distance), "distance"), _positive(_len(s, distance2), "distance")
+    d1, d2 = _positive(_fval(s, distance, :length, "distance"), "distance"), _positive(_fval(s, distance2, :length, "distance"), "distance")
     P, ia, ib = _corner(s, a, b, corner)
     ta, tb = _chamfer_points(s, a, b, d1, d2, P, ia, ib)
     c = isconstruction(s, a) && isconstruction(s, b)
@@ -299,6 +300,8 @@ function chamfer!(s::Sketch, a::SegmentId, b::SegmentId; distance, distance2 = d
     _set_endpoint!(s, b, ib, pb; cleanup = false)
     construction!(s, P)
     cs = constrain!(s, PointOn(P, a), PointOn(P, b), Distance(P, pa, d1), Distance(P, pb, d2))
+    distance isa AbstractString && value!(s, cs[3], distance)
+    distance2 isa AbstractString && value!(s, cs[4], distance2)
     seg, cs[3:4]
 end
 

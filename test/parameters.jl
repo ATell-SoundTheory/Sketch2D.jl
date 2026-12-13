@@ -81,3 +81,52 @@
     run("undo")
     @test ed.last["constraints"][string(k)]["expr"] == "g * 3"
 end
+
+@testset "feature values" begin
+    s = Sketch()
+    parameter!(s, "pitch", "15")
+    parameter!(s, "holes", "4"; kind = :number)
+    parameter!(s, "r", "2")
+    c = circle!(s, (0, 0), 2)
+    constrain!(s, Radius(c, "r"))
+    pat = linear_pattern(s, [c], ("pitch", 0), "holes")
+    @test value(s, pat, :n) == 4 && value(s, pat, :dx) ≈ 15u"mm" && expression(s, pat, :n) == "holes"
+    @test length(geometry(s, pat)) == 3
+    parameter!(s, "holes", "6")
+    parameter!(s, "pitch", "2 * r + 5")
+    @test value(s, pat, :n) == 6 && value(s, pat, :dx) ≈ 9u"mm" && length(geometry(s, pat)) == 5
+    cp = circular_pattern(s, [c], point!(s, 50, 0), 3; angle = "90")
+    @test value(s, cp, :angle) ≈ π / 2 * u"rad"
+    value!(s, cp, :n, "holes / 2")
+    @test value(s, cp, :n) == 3
+    @test_throws ArgumentError value!(s, cp, :n, "holes / 4")      # not a whole number
+    @test_throws ArgumentError parameter!(s, "holes", "0")         # no copies
+    @test_throws ArgumentError value!(s, pat, :dx, "30 deg")
+    @test value(s, pat, :n) == 6
+
+    a, b, q = point!(s, 0, 20), point!(s, 30, 20), point!(s, 30, 40)
+    ab, bq = segment!(s, a, b), segment!(s, b, q)
+    off = offset(s, [ab, bq], "-r")
+    @test value(s, off, :distance) ≈ -2u"mm"
+    @test_throws ArgumentError delete!(s, "r")
+    rename!(s, "r", "radius")
+    @test expression(s, off, :distance) == "-radius"
+    t = read_json(IOBuffer(sprint(write_json, s)))
+    @test todict(t) == todict(s) && expression(t, pat, :n) == "holes"
+    delete!(s, off)
+    @test !haskey(s.fexprs, off.n)
+
+    # editing operations take expressions too: they become dimensions
+    arc, rc = fillet!(s, ab, bq; radius = "radius * 2")
+    @test expression(s, rc) == "radius * 2" && value(s, rc) ≈ 4u"mm"
+
+    ed = Editor(s)
+    run(op; kw...) = execute!(ed, Dict{String,Any}("op" => op, (string(k) => v for (k, v) in kw)...))
+    f = run("feature"; feature = Dict("type" => "OffsetFeature", "sources" => [arc.n], "distance" => "pitch / 3", "join" => "round"))["result"]
+    @test ed.last["features"][string(f)]["expr"]["distance"] == "pitch / 3" && ed.last["features"][string(f)]["distance"] ≈ 3
+    run("set_value"; id = f, field = "distance", value = "1 + 1")
+    @test ed.last["features"][string(f)]["distance"] ≈ 2
+    run("set_value"; id = rc.n, value = "5", name = "corner")
+    @test ed.last["constraints"][string(rc.n)]["name"] == "corner" && ed.last["constraints"][string(rc.n)]["r"] ≈ 5
+    @test !run("set_value"; id = f, field = "nope", value = 1)["ok"]
+end

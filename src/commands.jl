@@ -64,6 +64,7 @@ function _featureview(s::Sketch, id::FeatureId)
         v = getfield(f, name)
         d[string(name)] = v isa Id ? v.n : v isa AbstractVector{<:Id} ? [i.n for i in v] : v isa Symbol ? string(v) : v
     end
+    haskey(s.fexprs, id.n) && (d["expr"] = copy(s.fexprs[id.n]))
     g = geometry(s, id)
     d["shapes"] = g === nothing ? nothing : [_shapeview(sh) for sh in g]
     d
@@ -181,6 +182,18 @@ _pointarg(s::Sketch, v) = v isa Integer ? _entity(s, v)::PointId : (_num(v[1]), 
 _xyarg(v) = (_num(v[1]), _num(v[2]))
 _idjson(x) = x isa Id ? x.n : x isa Tuple || x isa AbstractVector ? Any[_idjson(y) for y in x] : x
 
+# a number, or an expression (string)
+_numexpr(v) = v isa AbstractString ? String(v) : _num(v)
+
+# set_value: a dimension (optionally renamed with "name") or a value ("field") of a feature
+function _setvalue!(s::Sketch, a)
+    n, v = Int(_arg(a, "id")), _numexpr(_arg(a, "value"))
+    haskey(s.features, n) && return value!(s, FeatureId(n), Symbol(_arg(a, "field")), v)
+    id = ConstraintId(n)
+    haskey(a, "name") && rename!(s, dimname(s, id), string(a["name"]))
+    value!(s, id, v)
+end
+
 const _COMMANDS = Dict{String,Function}(
     "point" => (s, a) -> point!(s, _num(_arg(a, "x")), _num(_arg(a, "y")); construction = get(a, "construction", false)),
     "line" => (s, a) -> line!(s, _pointarg(s, _arg(a, "point")), _num(_arg(a, "angle")); construction = get(a, "construction", true)),
@@ -195,7 +208,7 @@ const _COMMANDS = Dict{String,Function}(
                               constrain!(s, _validate(s, _constraint(s, spec)); reference = Bool(get(spec, "reference", false)),
                                          name = haskey(spec, "name") ? string(spec["name"]) : nothing)),
     "delete_constraint" => (s, a) -> (delete!(s, ConstraintId(Int(_arg(a, "id")))); nothing),
-    "set_value" => (s, a) -> (v = _arg(a, "value"); value!(s, ConstraintId(Int(_arg(a, "id"))), v isa AbstractString ? v : _num(v))),
+    "set_value" => (s, a) -> _setvalue!(s, a),
     "reference" => (s, a) -> reference!(s, ConstraintId(Int(_arg(a, "id"))), Bool(get(a, "value", true))),
     "parameter" => (s, a) -> (v = _arg(a, "expr"); parameter!(s, string(_arg(a, "name")), v isa AbstractString ? v : _num(v);
                                                              kind = haskey(a, "kind") ? Symbol(a["kind"]) : nothing)),
@@ -205,9 +218,9 @@ const _COMMANDS = Dict{String,Function}(
     "split" => (s, a) -> split!(s, _entity(s, _arg(a, "id")), _pointarg(s, _arg(a, "at"))),
     "trim" => (s, a) -> trim!(s, _entity(s, _arg(a, "id")), _xyarg(_arg(a, "at"))),
     "extend" => (s, a) -> extend!(s, _entity(s, _arg(a, "id")), _xyarg(_arg(a, "at"))),
-    "fillet" => (s, a) -> fillet!(s, _entity(s, _arg(a, "a")), _entity(s, _arg(a, "b")); radius = _num(_arg(a, "radius"))),
-    "chamfer" => (s, a) -> chamfer!(s, _entity(s, _arg(a, "a")), _entity(s, _arg(a, "b")); distance = _num(_arg(a, "distance")),
-                                    distance2 = _num(get(a, "distance2", a["distance"]))),
+    "fillet" => (s, a) -> fillet!(s, _entity(s, _arg(a, "a")), _entity(s, _arg(a, "b")); radius = _numexpr(_arg(a, "radius"))),
+    "chamfer" => (s, a) -> chamfer!(s, _entity(s, _arg(a, "a")), _entity(s, _arg(a, "b")); distance = _numexpr(_arg(a, "distance")),
+                                    distance2 = _numexpr(get(a, "distance2", a["distance"]))),
     "mirror" => (s, a) -> mirror!(s, _ids(s, _arg(a, "ids")), _entity(s, _arg(a, "axis")); constrain = get(a, "constrain", true)),
     "linear_pattern" => (s, a) -> linear_pattern!(s, _ids(s, _arg(a, "ids")), _xyarg(_arg(a, "step")), Int(_arg(a, "n"))),
     "circular_pattern" => (s, a) -> circular_pattern!(s, _ids(s, _arg(a, "ids")), _pointarg(s, _arg(a, "center")), Int(_arg(a, "n"));
@@ -216,7 +229,7 @@ const _COMMANDS = Dict{String,Function}(
                                               near = haskey(a, "near") ? _xyarg(a["near"]) : nothing),
     "tangent_circle" => (s, a) -> tangent_circle!(s, _entity(s, _arg(a, "a")), _entity(s, _arg(a, "b")), _entity(s, _arg(a, "c"));
                                                   near = haskey(a, "near") ? _xyarg(a["near"]) : nothing),
-    "feature" => (s, a) -> _addfeature!(s, _feature(s, _arg(a, "feature"))),
+    "feature" => (s, a) -> ((f, exprs) = _feature(s, _arg(a, "feature")); _withexprs!(s, f, exprs...)),
     "delete_feature" => (s, a) -> (delete!(s, FeatureId(Int(_arg(a, "id")))); nothing),
 )
 
@@ -237,7 +250,8 @@ Editing operations: `point`, `line`, `segment`, `circle`, `arc`, `delete`, `move
 `constrain` (with a `"constraint"` specification as in JSON documents,
 e.g. `{"type": "Tangent", "a": 3, "b": 7}`; dimension values may be expressions, and
 `"reference": true` makes a measuring dimension, `"name"` names it), `delete_constraint`,
-`set_value` (`id`, `value`: a number or an expression), `reference` (`id`, `value`),
+`set_value` (`id`, `value`: a number or an expression; `name` renames the dimension, and
+for a feature `field` says which value, see [`value!`](@ref)), `reference` (`id`, `value`),
 `parameter` (`name`, `expr`, `kind`: create or change a parameter, see [`parameter!`](@ref)),
 `delete_parameter` (`name`), `rename` (`old`, `new`: a parameter or dimension), `split`,
 `trim`, `extend`, `fillet`, `chamfer`, `mirror`, `linear_pattern`, `circular_pattern`,

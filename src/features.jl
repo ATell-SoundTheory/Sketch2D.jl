@@ -174,6 +174,7 @@ Remove a derived feature and the features built from it.
 function Base.delete!(s::Sketch, id::FeatureId)
     haskey(s, id) || throw(KeyError(id))
     delete!(s.features, id.n)
+    delete!(s.fexprs, id.n)
     _drop_features!(s, id)
     s
 end
@@ -196,11 +197,18 @@ mirror(s::Sketch, ids::AbstractVector{<:Id}, axis::LinearId) = _addfeature!(s, M
 """
     linear_pattern(s, ids, (dx, dy), n) -> Id{:feature}
 
-A live pattern of `n - 1` shifted copies of entities and features.
+A live pattern of `n - 1` shifted copies of entities and features. The step and the count
+may be expressions (see [`parameter!`](@ref)), as may the values of the other features.
 """
-function linear_pattern(s::Sketch, ids::AbstractVector{<:Id}, step::Tuple{Any,Any}, n::Integer)
-    n >= 1 || throw(ArgumentError("n must be positive"))
-    _addfeature!(s, LinearPatternFeature(collect(Id, ids), _tuple(s, step)..., n))
+function linear_pattern(s::Sketch, ids::AbstractVector{<:Id}, step::Tuple{Any,Any}, n)
+    f = LinearPatternFeature(collect(Id, ids), _fval(s, step[1], :length, "dx"), _fval(s, step[2], :length, "dy"), _fval(s, n, :count, "n"))
+    _withexprs!(s, f, :dx => step[1], :dy => step[2], :n => n)
+end
+
+function _withexprs!(s::Sketch, f::Feature, pairs...)
+    id = _addfeature!(s, _checkfeature(f))
+    _fexprs!(s, id.n, pairs...)
+    id
 end
 
 """
@@ -208,9 +216,9 @@ end
 
 A live pattern of `n - 1` rotated copies around a point of the sketch.
 """
-function circular_pattern(s::Sketch, ids::AbstractVector{<:Id}, center::PointId, n::Integer; angle = 2π)
-    n >= 1 || throw(ArgumentError("n must be positive"))
-    _addfeature!(s, CircularPatternFeature(collect(Id, ids), center, n, _ang(angle)))
+function circular_pattern(s::Sketch, ids::AbstractVector{<:Id}, center::PointId, n; angle = 2π)
+    f = CircularPatternFeature(collect(Id, ids), center, _fval(s, n, :count, "n"), _fval(s, angle, :angle, "angle"))
+    _withexprs!(s, f, :n => n, :angle => angle)
 end
 
 """
@@ -222,7 +230,7 @@ points and the fillet arc, computed from the current sketch without modifying it
 """
 function fillet(s::Sketch, a::Union{SegmentId,ArcId}, b::Union{SegmentId,ArcId}; radius)
     _corner(s, a, b, nothing)
-    _addfeature!(s, FilletFeature(a, b, _positive(_len(s, radius), "radius")))
+    _withexprs!(s, FilletFeature(a, b, _fval(s, radius, :length, "radius")), :radius => radius)
 end
 
 """
@@ -232,7 +240,8 @@ A non-destructive chamfer of the corner between two segments.
 """
 function chamfer(s::Sketch, a::SegmentId, b::SegmentId; distance, distance2 = distance)
     _corner(s, a, b, nothing)
-    _addfeature!(s, ChamferFeature(a, b, _positive(_len(s, distance), "distance"), _positive(_len(s, distance2), "distance")))
+    _withexprs!(s, ChamferFeature(a, b, _fval(s, distance, :length, "distance"), _fval(s, distance2, :length, "distance")),
+                :d1 => distance, :d2 => distance2)
 end
 
 # --- evaluation ------------------------------------------------------------------------

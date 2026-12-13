@@ -329,16 +329,17 @@ function _recompute!(s::Sketch)
             throw(ArgumentError("$name cannot use $(q.measured): it is measured from the sketch, so it cannot drive dimensions"))
         s.constraints[n] = _normalize(s, _withvalue(s.constraints[n], q.v))
     end
+    _recompute_features!(s, env)
     s
 end
 
-# Run `f`, restoring the constraints, parameters and dimension extras if it throws.
+# Run `f`, restoring the constraints, features, parameters and expressions if it throws.
 function _transaction(f, s::Sketch)
-    cons, pars, dims, next = copy(s.constraints), copy(s.parameters), copy(s.dims), s.next
+    cons, feats, pars, dims, fex, next = copy(s.constraints), copy(s.features), copy(s.parameters), copy(s.dims), copy(s.fexprs), s.next
     try
         f()
     catch
-        s.constraints, s.parameters, s.dims, s.next = cons, pars, dims, next
+        s.constraints, s.features, s.parameters, s.dims, s.fexprs, s.next = cons, feats, pars, dims, fex, next
         rethrow()
     end
 end
@@ -371,6 +372,9 @@ function _users(s::Sketch, name::AbstractString)
         d = s.dims[n]
         isempty(d.expr) || !(name in _names(s, d.expr)) || push!(out, _dimname(s, n))
     end
+    for n in sort!(collect(keys(s.fexprs)))
+        any(e -> name in _names(s, e), values(s.fexprs[n])) && push!(out, _fname(s, n))
+    end
     out
 end
 
@@ -393,6 +397,9 @@ function _rewrite!(s::Sketch, old, new)
     for (n, d) in s.dims
         isempty(d.expr) || (s.dims[n] = _Dim(d.name, _rename(d.expr, old, new), d.reference))
     end
+    for (n, ex) in s.fexprs
+        s.fexprs[n] = Dict(k => _rename(e, old, new) for (k, e) in ex)
+    end
 end
 
 # a value as expression text, e.g. "(12.5 mm)" or "(30 deg)"
@@ -405,8 +412,7 @@ end
 
 # References to a removed dimension keep its last value.
 function _freeze!(s::Sketch, name, literal)
-    any(p -> name in _names(s, p.expr), s.parameters) || any(((_, d),) -> !isempty(d.expr) && name in _names(s, d.expr), s.dims) ||
-        return
+    isempty(_users(s, name)) && return
     _rewrite!(s, name, literal)
 end
 

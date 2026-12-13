@@ -104,3 +104,15 @@ diag = constrain!(p, Distance(o, r, 0); reference = true)
 solve!(p)
 value(p, diag)
 ```
+
+Values of derived features take expressions too, e.g. a pattern whose count and pitch are
+parameters; [`value!`](@ref) changes them later. Fillets and chamfers made with
+[`fillet!`](@ref) and [`chamfer!`](@ref) turn their expressions into dimensions.
+
+```@example cs
+parameter!(p, "holes", "4"; kind = :number)
+hole = circle!(p, (8, 8), 2)
+row = linear_pattern(p, [hole], ("(width - 16) / (holes - 1)", 0), "holes")
+parameter!(p, "holes", "5")
+value(p, row, :n), value(p, row, :dx)
+```

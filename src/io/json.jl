@@ -45,6 +45,7 @@ function todict(s::Sketch)
             v = getfield(f, name)
             d[string(name)] = v isa Id ? v.n : v isa AbstractVector{<:Id} ? [i.n for i in v] : v
         end
+        haskey(s.fexprs, n) && (d["expr"] = copy(s.fexprs[n]))
         push!(feats, d)
     end
     Dict{String,Any}("format" => "Sketch2D", "version" => FORMAT_VERSION, "unit" => string(s.unit), "next" => s.next, "entities" => ents,
@@ -96,14 +97,21 @@ function _resolve(s::Sketch, n::Integer, owner)
     throw(ArgumentError("$owner refers to missing id $n"))
 end
 
+# A feature from its specification, and the expressions of its values: given as strings
+# in place of numbers, or stored under "expr" (with the numbers) in documents.
 function _feature(s::Sketch, d::AbstractDict)
     T = get(_FEATURE_TYPES, d["type"]) do
         throw(ArgumentError("unknown feature type $(d["type"])"))
     end
+    exprs = Pair{Symbol,Any}[Symbol(k) => string(v) for (k, v) in get(d, "expr", Dict())]
+    foreach(((k, _),) -> _fkind(T, k) === nothing && throw(ArgumentError("$(nameof(T)) has no value \"$k\"")), exprs)
     args = map(fieldnames(T)) do f
         FT = fieldtype(T, f)
         v = _field(d, f, FT)
-        if FT <: AbstractVector{Id}
+        if v isa AbstractString && _fkind(T, f) !== nothing
+            push!(exprs, f => v)
+            _fval(s, v, _fkind(T, f), string(f))
+        elseif FT <: AbstractVector{Id}
             Id[_resolve(s, i, strip("feature $(get(d, "id", ""))")) for i in v]
         elseif typeintersect(FT, Id) !== Union{}
             _resolve(s, v, strip("feature $(get(d, "id", ""))"))
@@ -111,7 +119,7 @@ function _feature(s::Sketch, d::AbstractDict)
             FT === Symbol ? Symbol(v) : FT(v)
         end
     end
-    T(args...)
+    _checkfeature(T(args...)), exprs
 end
 
 function _constraint(s::Sketch, d::AbstractDict)
@@ -185,13 +193,13 @@ function fromdict(d::AbstractDict)
         push!(s.parameters, Parameter(name, kind, string(pd["expr"])))
         _parse(s, pd["expr"])
     end
-    _recompute!(s)
     for fd in sort(get(d, "features", Any[]); by = f -> f["id"])
         n = Int(fd["id"])
         (haskey(s.entities, n) || haskey(s.constraints, n) || haskey(s.features, n)) && throw(ArgumentError("duplicate id $n"))
-        f = _feature(s, fd)
+        f, exprs = _feature(s, fd)
         foreach(src -> haskey(s, src) || throw(ArgumentError("feature $n refers to missing $src")), _sources(f))
         s.features[n] = f
+        _fexprs!(s, n, exprs...)
         maxid = max(maxid, n)
     end
     for (k, p) in get(d, "placements", Dict{String,Any}())
@@ -199,6 +207,7 @@ function fromdict(d::AbstractDict)
         s.placements[parse(Int, k)] = Dict{String,Float64}(string(a) => Float64(b) for (a, b) in p)
     end
     s.next = max(maxid + 1, Int(get(d, "next", 0)))
+    _recompute!(s)
     s
 end
 

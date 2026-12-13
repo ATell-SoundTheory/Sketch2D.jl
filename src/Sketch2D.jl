@@ -34,6 +34,7 @@ export Shape, SegmentShape, ArcShape, CircleShape, shape
 export Feature, FeatureId, features, geometry, mirror, linear_pattern, circular_pattern, fillet, chamfer
 export MirrorFeature, LinearPatternFeature, CircularPatternFeature, FilletFeature, ChamferFeature
 export Profile, Region, profiles, regions, area, centroid, perimeter, winding, offset, OffsetFeature
+export Editor, execute!, undo!, redo!, state, changes
 export draw, draw!
 export todict, fromdict, write_json, read_json, svg, write_svg, write_dxf
 
@@ -48,5 +49,6 @@ include("offset.jl")
 include("io/json.jl")
 include("io/svg.jl")
 include("io/dxf.jl")
+include("commands.jl")
 
 end

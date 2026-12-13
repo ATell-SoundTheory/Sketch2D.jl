@@ -46,7 +46,7 @@ function todict(s::Sketch)
         end
         push!(feats, d)
     end
-    Dict{String,Any}("format" => "Sketch2D", "version" => FORMAT_VERSION, "unit" => string(s.unit), "entities" => ents,
+    Dict{String,Any}("format" => "Sketch2D", "version" => FORMAT_VERSION, "unit" => string(s.unit), "next" => s.next, "entities" => ents,
                      "constraints" => cons, "features" => feats)
 end
 
@@ -54,6 +54,15 @@ const _CONSTRAINT_TYPES = Dict{String,DataType}(
     string(nameof(T)) => (T isa UnionAll ? T{Float64} : T) for T in (Coincident, PointOn, Midpoint, Horizontal, Vertical,
         Parallel, Perpendicular, Collinear, Angle, Tangent, Concentric, Equal, Symmetry, Distance, HorizontalDistance,
         VerticalDistance, Radius, Diameter, Fix))
+
+# a field of a constraint or feature specification; optional fields may be omitted
+function _field(d::AbstractDict, f::Symbol, FT)
+    haskey(d, string(f)) && return d[string(f)]
+    Nothing <: FT && return nothing
+    FT <: AbstractVector && return Any[]
+    FT == Int && return 0
+    throw(ArgumentError("$(get(d, "type", "specification")) needs the field \"$f\""))
+end
 
 const _FEATURE_TYPES = Dict{String,DataType}(string(nameof(T)) => T for T in (MirrorFeature, LinearPatternFeature,
     CircularPatternFeature, FilletFeature, ChamferFeature, OffsetFeature))
@@ -70,13 +79,14 @@ function _feature(s::Sketch, d::AbstractDict)
         throw(ArgumentError("unknown feature type $(d["type"])"))
     end
     args = map(fieldnames(T)) do f
-        v, FT = d[string(f)], fieldtype(T, f)
+        FT = fieldtype(T, f)
+        v = _field(d, f, FT)
         if FT <: AbstractVector{Id}
-            Id[_resolve(s, i, "feature $(d["id"])") for i in v]
+            Id[_resolve(s, i, strip("feature $(get(d, "id", ""))")) for i in v]
         elseif typeintersect(FT, Id) !== Union{}
-            _resolve(s, v, "feature $(d["id"])")
+            _resolve(s, v, strip("feature $(get(d, "id", ""))"))
         else
-            FT(v)
+            FT === Symbol ? Symbol(v) : FT(v)
         end
     end
     T(args...)
@@ -87,11 +97,11 @@ function _constraint(s::Sketch, d::AbstractDict)
         throw(ArgumentError("unknown constraint type $(d["type"])"))
     end
     args = map(fieldnames(T)) do f
-        v = d[string(f)]
         FT = fieldtype(T, f)
+        v = _field(d, f, FT)
         if v isa Integer && typeintersect(FT, Id) !== Union{}
             e = get(s.entities, Int(v), nothing)
-            e === nothing && throw(ArgumentError("constraint $(d["id"]) refers to missing entity $v"))
+            e === nothing && throw(ArgumentError(join(("constraint", get(d, "id", "")), " ") |> strip |> x -> "$x refers to missing entity $v"))
             _id(Int(v), e)
         elseif v isa AbstractVector
             Float64.(v)
@@ -151,7 +161,7 @@ function fromdict(d::AbstractDict)
         s.features[n] = f
         maxid = max(maxid, n)
     end
-    s.next = maxid + 1
+    s.next = max(maxid + 1, Int(get(d, "next", 0)))
     s
 end
 

@@ -86,8 +86,22 @@ feature for tool paths. Sketches export to JSON, SVG and DXF, and plot with Maki
 See the [documentation](https://ATell-SoundTheory.github.io/Sketch2D.jl/dev) for a guide
 and a gallery (bracket, belt drive, flange, Apollonius circles, linkage).
 
+## Editing sessions
+
+`Editor` wraps a sketch for interactive front ends: `execute!` runs JSON commands
+transactionally (with automatic solving), answers with the changes since the previous
+answer, and supports undo/redo; drags form a single undo step.
+
+```julia
+ed = Editor()
+execute!(ed, """{"op": "segment", "start": [0, 0], "end": [40, 3]}""")
+execute!(ed, """{"op": "constrain", "constraint": {"type": "Horizontal", "a": 3}}""")
+execute!(ed, """{"op": "undo"}""")
+```
+
 ## Status
 
-Early development. The functional core is complete: document model with stable ids and
-Unitful units, constraints and solver, editing operations, derived features, profiles,
-regions and offsets, and JSON/SVG/DXF output. An interactive web front end is planned.
+The functional core is complete: document model with stable ids and Unitful units,
+constraints and a sparse solver, editing operations, derived features, profiles, regions
+and offsets, JSON/SVG/DXF output, and an editing session API. A precompile workload keeps
+the first solve under a second. A local web front end (Sketch2DApp.jl) is planned.

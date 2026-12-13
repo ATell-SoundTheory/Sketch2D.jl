@@ -118,6 +118,13 @@ end
 
 # --- units ---------------------------------------------------------------------------
 
+const _LENGTH_UNITS = Dict{String,Unitful.Units}("mm" => u"mm", "cm" => u"cm", "dm" => u"dm", "m" => u"m",
+    "km" => u"km", "μm" => u"μm", "µm" => u"μm", "nm" => u"nm", "inch" => u"inch", "ft" => u"ft",
+    "yd" => u"yd", "mi" => u"mi", "mil" => u"mil")
+
+# parse a length unit name; common ones without `uparse`, which evaluates code
+_parse_unit(str::AbstractString) = get(() -> Unitful.uparse(str), _LENGTH_UNITS, str)
+
 _len(s::Sketch, v::Real) = Float64(v)
 _len(s::Sketch, v::Unitful.Quantity) = Float64(ustrip(s.unit, v))
 _ang(v::Real) = Float64(v)

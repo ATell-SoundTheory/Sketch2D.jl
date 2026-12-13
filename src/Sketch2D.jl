@@ -7,6 +7,8 @@ geometric algebra via CliffordAlgebras.jl, CliffordGeometry.jl and Constructions
 module Sketch2D
 
 using LinearAlgebra
+using SparseArrays
+using PrecompileTools: @setup_workload, @compile_workload
 using Unitful
 using Unitful: @u_str, dimension
 using CliffordGeometry
@@ -50,5 +52,6 @@ include("io/json.jl")
 include("io/svg.jl")
 include("io/dxf.jl")
 include("commands.jl")
+include("precompile.jl")
 
 end

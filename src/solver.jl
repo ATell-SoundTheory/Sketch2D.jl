@@ -70,15 +70,30 @@ function _jacobian(x::Vector{Float64}, s::Sketch, eqs, eqparams, col::Dict{Int,I
         c, ps = eqs[k][2], eqparams[k]
         ForwardDiff.jacobian(z -> collect(_res(_Overlay(x, ps, z), s, c)), x[ps])
     end
-    J = zeros(sum(b -> size(b, 1), blocks; init = 0), ncols)
+    I, Jc, V = Int[], Int[], Float64[]
     row = 0
     for (k, b) in enumerate(blocks)
-        for (j, p) in enumerate(eqparams[k])
-            J[row+1:row+size(b, 1), col[p]] .= view(b, :, j)
+        for (j, p) in enumerate(eqparams[k]), i in axes(b, 1)
+            iszero(b[i, j]) && continue
+            push!(I, row + i); push!(Jc, col[p]); push!(V, b[i, j])
         end
         row += size(b, 1)
     end
-    J
+    sparse(I, Jc, V, row, ncols)
+end
+
+# Solve the symmetric positive (semi)definite system (A + εI) y = b, sparse or dense.
+function _spd_solve(A, ε, b)
+    M = A + ε * I
+    if M isa SparseMatrixCSC
+        try
+            return cholesky(Symmetric(M)) \ b
+        catch err
+            err isa Union{PosDefException,ZeroPivotException,LinearAlgebra.SingularException} || rethrow()
+            return lu(M) \ b
+        end
+    end
+    LinearAlgebra.Symmetric(M) \ b
 end
 
 # Connected components of equations that share parameters.
@@ -110,10 +125,10 @@ function _newton!(z::Vector{Float64}, f, jac, tol; w = nothing, maxiter = 50)
     while iters < maxiter && bestres > 1e-4 * tol
         iters += 1
         J = jac(z)
-        JW = w === nothing ? J : J ./ w'
+        JW = w === nothing ? J : J * Diagonal(1 ./ w)
         A = JW * J'
         ε = 1e-14 * max(1.0, tr(A) / max(size(A, 1), 1))
-        δ = -(JW' * (LinearAlgebra.Symmetric(A + ε * I) \ r))
+        δ = -(JW' * _spd_solve(A, ε, r))
         z .+= δ
         r = f(z)
         res = maximum(abs, r; init = 0.0)
@@ -143,7 +158,7 @@ function _lm!(z::Vector{Float64}, f, jac, tol; maxiter = 200)
         g = m <= n ? r : J' * r
         improved = false
         while λ < 1e12
-            y = LinearAlgebra.Symmetric(A + λ * I) \ g
+            y = _spd_solve(A, λ, g)
             δ = m <= n ? -(J' * y) : -y
             z2 = z + δ
             r2 = f(z2)
@@ -254,37 +269,48 @@ end
 
 # --- analysis --------------------------------------------------------------------------
 
+# Per connected component: an orthonormal basis B of the row space of the Jacobian, built
+# by Gram–Schmidt over the rows in constraint order. A constraint whose rows add no new
+# direction is implied by the earlier ones (redundant); a parameter is determined by the
+# constraints exactly when its unit vector lies in the row space (row norm of B is 1).
 function _analysis(s::Sketch, eqs, t)
-    idx = _live_params(s)
-    col = Dict(p => j for (j, p) in enumerate(idx))
-    J = _jacobian(s.x, s, eqs, [_params(s, c) for (_, c) in eqs], col, length(idx))
-    # incremental Gram–Schmidt over the rows in constraint order: a constraint whose rows
-    # do not all add a new direction is implied by the earlier ones
-    basis = Vector{Float64}[]
     redundant, conflicting = ConstraintId[], ConstraintId[]
-    k = 0
-    for (n, c) in eqs
-        m = length(_res(s.x, s, c))
-        added = 0
-        for i in k+1:k+m
-            v = J[i, :]
-            nv = norm(v)
-            for _ in 1:2, b in basis
-                v .-= dot(b, v) .* b
+    comps = Tuple{Vector{Int},Matrix{Float64}}[]
+    live = _live_params(s)
+    covered = 0
+    rank = 0
+    for (ceqs, idx) in _components(s, eqs)
+        col = Dict(p => j for (j, p) in enumerate(idx))
+        J = Matrix(_jacobian(s.x, s, ceqs, [_params(s, c) for (_, c) in ceqs], col, length(idx)))
+        B = zeros(length(idx), min(size(J)...))
+        r = 0
+        k = 0
+        for (n, c) in ceqs
+            m = length(_res(s.x, s, c))
+            added = 0
+            for i in k+1:k+m
+                v = J[i, :]
+                nv = norm(v)
+                for _ in 1:2
+                    r > 0 && mul!(v, view(B, :, 1:r), view(B, :, 1:r)' * v, -1.0, 1.0)
+                end
+                if norm(v) > 1e-8 * max(1.0, nv) && r < size(B, 2)
+                    r += 1
+                    B[:, r] .= v ./ norm(v)
+                    added += 1
+                end
             end
-            if norm(v) > 1e-8 * max(1.0, nv)
-                push!(basis, v ./ norm(v))
-                added += 1
+            if added < m && n != 0
+                id = ConstraintId(n)
+                push!(redundant, id)
+                maximum(abs, _res(s.x, s, c); init = 0.0) > t && push!(conflicting, id)
             end
+            k += m
         end
-        if added < m && n != 0
-            id = ConstraintId(n)
-            push!(redundant, id)
-            maximum(abs, _res(s.x, s, c); init = 0.0) > t && push!(conflicting, id)
-        end
-        k += m
+        push!(comps, (idx, B[:, 1:r]))
+        covered += length(idx)
+        rank += r
     end
-    rank_so_far = length(basis)
     if isempty(conflicting)
         # nonlinear infeasibility (e.g. a distance longer than possible): report the
         # constraints that remain violated
@@ -292,7 +318,9 @@ function _analysis(s::Sketch, eqs, t)
             n != 0 && maximum(abs, _res(s.x, s, c); init = 0.0) > t && push!(conflicting, ConstraintId(n))
         end
     end
-    (dof = length(idx) - rank_so_far, redundant, conflicting, J, idx)
+    sort!(redundant; by = c -> c.n)
+    sort!(conflicting; by = c -> c.n)
+    (dof = length(live) - rank, redundant, conflicting, comps)
 end
 
 """
@@ -313,16 +341,17 @@ function constrained_status(s::Sketch; tol::Real = 1e-10)
     eqs = _equations(s)
     t = tol * max(1.0, maximum(abs, s.x; init = 0.0))
     a = _analysis(s, eqs, t)
-    pos = Dict(p => k for (k, p) in enumerate(a.idx))
-    N = isempty(a.J) ? Matrix{Float64}(I, length(a.idx), length(a.idx)) : nullspace(a.J; rtol = 1e-8)
+    determined = Set{Int}()
+    for (idx, B) in a.comps, (j, p) in enumerate(idx)
+        sum(abs2, view(B, j, :)) > 1 - 1e-8 && push!(determined, p)
+    end
     over = Set{Id}()
     for c in a.conflicting
         union!(over, _constrained(s[c]))
     end
     st = Dict{Id,Symbol}()
     for id in entities(s)
-        rows = [pos[p] for p in _params(s, id)]
-        st[id] = id in over ? :over : (size(N, 2) == 0 || norm(N[rows, :]) < 1e-8 ? :full : :under)
+        st[id] = id in over ? :over : all(in(determined), _params(s, id)) ? :full : :under
     end
     st
 end

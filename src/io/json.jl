@@ -123,7 +123,7 @@ function fromdict(d::AbstractDict)
     get(d, "format", nothing) == "Sketch2D" || throw(ArgumentError("not a Sketch2D document"))
     v = d["version"]
     v <= FORMAT_VERSION || throw(ArgumentError("document version $v is newer than supported version $FORMAT_VERSION"))
-    s = Sketch(; unit = Unitful.uparse(d["unit"]))
+    s = Sketch(; unit = _parse_unit(d["unit"]))
     maxid = 0
     # points first: edits such as fillets make older entities refer to newer points
     for ed in sort(d["entities"]; by = e -> (e["type"] != "point", e["id"]))

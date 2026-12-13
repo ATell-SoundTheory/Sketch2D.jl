@@ -10,17 +10,19 @@ Constructions = "6088ff20-74c6-4044-b5d5-b0edd2c291ce"
 ForwardDiff = "f6369f11-7733-5829-9624-2563aa707210"
 JSON = "682c06a0-de6a-54ab-a142-c8b1cf79cde6"
 LinearAlgebra = "37e2e46d-f89d-539d-b4ee-838fcccc9c8e"
+PrecompileTools = "aea7be01-6a6a-4083-8856-8a6e6704d82a"
+SparseArrays = "2f01184e-e22b-5df5-ae63-d93ebab69eaf"
 Unitful = "1986cc42-f94f-5a68-af5c-568840ba703d"
 
 [weakdeps]
 Makie = "ee78f7c6-11fb-53f2-987a-cfe4a2b5a57a"
 
-[extensions]
-Sketch2DMakieExt = "Makie"
-
 [sources]
 CliffordGeometry = {url = "https://github.com/ATell-SoundTheory/CliffordGeometry.jl"}
 Constructions = {url = "https://github.com/ATell-SoundTheory/Constructions.jl"}
+
+[extensions]
+Sketch2DMakieExt = "Makie"
 
 [compat]
 CliffordAlgebras = "0.3"
@@ -30,6 +32,8 @@ ForwardDiff = "0.10, 1"
 JSON = "1"
 LinearAlgebra = "1"
 Makie = "0.21, 0.22, 0.23, 0.24"
+PrecompileTools = "1"
+SparseArrays = "1"
 Unitful = "1"
 julia = "1.10"
 

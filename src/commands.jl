@@ -260,7 +260,7 @@ function _execute!(ed::Editor, op::String, cmd)
         result, solved = if op == "solve"
             nothing, solve!(s)
         elseif op == "new"
-            ed.sketch = Sketch(; unit = Unitful.uparse(string(get(cmd, "unit", "mm"))))
+            ed.sketch = Sketch(; unit = _parse_unit(string(get(cmd, "unit", "mm"))))
             nothing, nothing
         elseif op == "load"
             ed.sketch = fromdict(_arg(cmd, "document"))

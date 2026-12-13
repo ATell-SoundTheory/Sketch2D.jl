@@ -337,7 +337,10 @@ For every entity, `:full` if the constraints determine it completely (no motion 
 parameters is compatible with them) and `:under` otherwise, e.g. for coloring entities
 in an editor. Entities involved in conflicting constraints are marked `:over`.
 """
-function constrained_status(s::Sketch; tol::Real = 1e-10)
+constrained_status(s::Sketch; tol::Real = 1e-10) = first(_status_dof(s; tol))
+
+# constraint status of every entity and the degrees of freedom, from one analysis
+function _status_dof(s::Sketch; tol::Real = 1e-10)
     eqs = _equations(s)
     t = tol * max(1.0, maximum(abs, s.x; init = 0.0))
     a = _analysis(s, eqs, t)
@@ -353,5 +356,5 @@ function constrained_status(s::Sketch; tol::Real = 1e-10)
     for id in entities(s)
         st[id] = id in over ? :over : all(in(determined), _params(s, id)) ? :full : :under
     end
-    st
+    st, a.dof
 end

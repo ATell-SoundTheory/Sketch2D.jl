@@ -75,6 +75,7 @@ content(s) = (d = todict(s); delete!(d, "next"); d)
     @test run("new"; unit = "inch")["ok"] && ed.sketch.unit == u"inch"
     @test run("load"; document = doc)["ok"] && todict(ed.sketch)["entities"] == doc["entities"]
     @test run("state")["result"] == ed.last
+    @test run("undo")["dof"] == dof(ed.sketch)
 
     # JSON text in and out
     out = JSON.parse(execute!(ed, """{"op": "circle", "center": [0, 0], "radius": 3}"""))

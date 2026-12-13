@@ -109,11 +109,12 @@ mutable struct Editor
     dragging::Bool
     last::Dict{String,Any}
     status::Dict{Id,Symbol}
+    dof::Int
 end
 
 function Editor(s::Sketch = Sketch(); autosolve::Bool = true, history::Integer = 200)
-    ed = Editor(s, autosolve, history, Dict{String,Any}[], Dict{String,Any}[], false, Dict{String,Any}(), Dict{Id,Symbol}())
-    ed.status = constrained_status(s)
+    ed = Editor(s, autosolve, history, Dict{String,Any}[], Dict{String,Any}[], false, Dict{String,Any}(), Dict{Id,Symbol}(), 0)
+    ed.status, ed.dof = _status_dof(s)
     ed.last = state(s; status = ed.status)
     ed
 end
@@ -137,7 +138,7 @@ _solveview(r::SolveResult) = Dict{String,Any}("status" => string(r.status), "dof
 function _respond(ed::Editor, result; solved = nothing, analyze::Bool = true)
     s = ed.sketch
     if analyze
-        ed.status = constrained_status(s)
+        ed.status, ed.dof = _status_dof(s)
     else
         # keep the previous status for existing entities, e.g. while dragging
         filter!(((id, _),) -> haskey(s, id), ed.status)
@@ -145,6 +146,7 @@ function _respond(ed::Editor, result; solved = nothing, analyze::Bool = true)
     new = state(s; status = ed.status)
     resp = Dict{String,Any}("ok" => true, "result" => result, "changes" => changes(ed.last, new),
                             "undo" => length(ed.undo), "redo" => length(ed.redo))
+    analyze && (resp["dof"] = ed.dof)
     solved === nothing || (resp["solve"] = _solveview(solved))
     ed.last = new
     resp
@@ -198,8 +200,9 @@ numbers in the sketch unit, angles in radians, entities are ids, points are ids 
 `[x, y]`). Editing commands are transactional: if one fails, the sketch is left
 unchanged and the answer has `"ok" => false` and an `"error"` message. Otherwise the
 answer contains the `"result"` (e.g. new ids), the `"changes"` since the previous answer
-(see [`changes`](@ref)), the outcome of the automatic `"solve"`, and the number of
-available undo and redo steps.
+(see [`changes`](@ref)), the outcome of the automatic `"solve"`, the remaining degrees of
+freedom (`"dof"`, except while dragging), and the number of available undo and redo
+steps.
 
 Editing operations: `point`, `line`, `segment`, `circle`, `arc`, `delete`, `move`,
 `construction`, `constrain` (with a `"constraint"` specification as in JSON documents,

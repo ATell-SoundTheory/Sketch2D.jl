@@ -47,7 +47,8 @@ function todict(s::Sketch)
         push!(feats, d)
     end
     Dict{String,Any}("format" => "Sketch2D", "version" => FORMAT_VERSION, "unit" => string(s.unit), "next" => s.next, "entities" => ents,
-                     "constraints" => cons, "features" => feats)
+                     "constraints" => cons, "features" => feats,
+                     "placements" => Dict{String,Any}(string(n) => copy(p) for (n, p) in s.placements))
 end
 
 const _CONSTRAINT_TYPES = Dict{String,DataType}(
@@ -160,6 +161,10 @@ function fromdict(d::AbstractDict)
         foreach(src -> haskey(s, src) || throw(ArgumentError("feature $n refers to missing $src")), _sources(f))
         s.features[n] = f
         maxid = max(maxid, n)
+    end
+    for (k, p) in get(d, "placements", Dict{String,Any}())
+        haskey(s.constraints, parse(Int, k)) || throw(ArgumentError("placement for missing constraint $k"))
+        s.placements[parse(Int, k)] = Dict{String,Float64}(string(a) => Float64(b) for (a, b) in p)
     end
     s.next = max(maxid + 1, Int(get(d, "next", 0)))
     s

@@ -33,6 +33,7 @@ end
 function _constraintview(s::Sketch, id::ConstraintId)
     c = s[id]
     d = Dict{String,Any}("id" => id.n, "type" => string(nameof(typeof(c))))
+    haskey(s.placements, id.n) && (d["place"] = copy(s.placements[id.n]))
     for f in fieldnames(typeof(c))
         v = getfield(c, f)
         d[string(f)] = v isa Id ? v.n : v
@@ -174,6 +175,7 @@ const _COMMANDS = Dict{String,Function}(
     "constrain" => (s, a) -> constrain!(s, _validate(s, _constraint(s, _arg(a, "constraint")))),
     "delete_constraint" => (s, a) -> (delete!(s, ConstraintId(Int(_arg(a, "id")))); nothing),
     "set_value" => (s, a) -> value!(s, ConstraintId(Int(_arg(a, "id"))), _num(_arg(a, "value"))),
+    "place" => (s, a) -> placement!(s, ConstraintId(Int(_arg(a, "id"))), _arg(a, "place")),
     "split" => (s, a) -> split!(s, _entity(s, _arg(a, "id")), _pointarg(s, _arg(a, "at"))),
     "trim" => (s, a) -> trim!(s, _entity(s, _arg(a, "id")), _xyarg(_arg(a, "at"))),
     "extend" => (s, a) -> extend!(s, _entity(s, _arg(a, "id")), _xyarg(_arg(a, "at"))),
@@ -205,7 +207,8 @@ freedom (`"dof"`, except while dragging), and the number of available undo and r
 steps.
 
 Editing operations: `point`, `line`, `segment`, `circle`, `arc`, `delete`, `move`,
-`construction`, `constrain` (with a `"constraint"` specification as in JSON documents,
+`construction`, `place` (`id`, `place`: where a dimension is drawn, see [`placement!`](@ref)),
+`constrain` (with a `"constraint"` specification as in JSON documents,
 e.g. `{"type": "Tangent", "a": 3, "b": 7}`), `delete_constraint`, `set_value`, `split`,
 `trim`, `extend`, `fillet`, `chamfer`, `mirror`, `linear_pattern`, `circular_pattern`,
 `tangent_line`, `tangent_circle`, `feature` (with a `"feature"` specification) and

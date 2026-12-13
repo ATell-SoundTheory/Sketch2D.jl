@@ -26,7 +26,7 @@ export point!, line!, segment!, circle!, arc!, move!, radius!, angle!, construct
 export entities, dependents, isconstruction, endpoints, point, sweep
 export coordinates, center, radius, direction, distance, midpoint
 export pga, cga, cycle, intersections, closest_point, hit, boundingbox
-export Constraint, ConstraintId, constrain!, constraints, value, value!, residual
+export Constraint, ConstraintId, constrain!, constraints, value, value!, residual, placement!, placement
 export Coincident, PointOn, Midpoint, Horizontal, Vertical, Parallel, Perpendicular, Collinear, Angle, Tangent
 export Concentric, Equal, Symmetry, Distance, HorizontalDistance, VerticalDistance, Radius, Diameter, Fix
 export SolveResult, solve!, drag!, dof, constrained_status

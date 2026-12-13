@@ -81,3 +81,28 @@ content(s) = (d = todict(s); delete!(d, "next"); d)
     out = JSON.parse(execute!(ed, """{"op": "circle", "center": [0, 0], "radius": 3}"""))
     @test out["ok"] && out["result"] isa Int
 end
+
+@testset "dimension placement" begin
+    s = Sketch()
+    seg = segment!(s, (0, 0), (10, 0))
+    d = constrain!(s, Distance(seg, 10))
+    h = constrain!(s, Horizontal(seg))
+    @test isempty(placement(s, d))
+    placement!(s, d, Dict("offset" => -4))
+    @test placement(s, d) == Dict("offset" => -4.0)
+    @test_throws ArgumentError placement!(s, d, Dict("offset" => NaN))
+    @test_throws KeyError placement!(s, ConstraintId(99), Dict("offset" => 1))
+    t = read_json(IOBuffer(sprint(write_json, s)))
+    @test placement(t, d) == placement(s, d) && todict(t) == todict(s)
+    placement!(s, d, Dict{String,Any}())                    # back to the default
+    @test isempty(s.placements)
+
+    ed = Editor(s)
+    r = execute!(ed, Dict{String,Any}("op" => "place", "id" => d.n, "place" => Dict("offset" => 3)))
+    @test r["ok"] && only(r["changes"]["constraints"]["updated"])["place"] == Dict("offset" => 3.0)
+    execute!(ed, Dict{String,Any}("op" => "undo"))
+    @test isempty(placement(ed.sketch, d))
+    execute!(ed, Dict{String,Any}("op" => "redo"))
+    execute!(ed, Dict{String,Any}("op" => "delete", "id" => seg.n, "cascade" => true))
+    @test isempty(ed.sketch.placements)
+end

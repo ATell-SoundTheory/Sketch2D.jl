@@ -318,7 +318,30 @@ function constraints(s::Sketch; on::Union{Nothing,Id} = nothing)
     on === nothing ? ids : filter(i -> on in _constrained(s[i]), ids)
 end
 
-Base.delete!(s::Sketch, id::ConstraintId) = (haskey(s, id) || throw(KeyError(id)); delete!(s.constraints, id.n); s)
+function Base.delete!(s::Sketch, id::ConstraintId)
+    haskey(s, id) || throw(KeyError(id))
+    delete!(s.constraints, id.n)
+    delete!(s.placements, id.n)
+    s
+end
+
+"""
+    placement!(s, id::Id{:constraint}, p) -> id
+    placement(s, id::Id{:constraint}) -> Dict{String,Float64}
+
+Where a dimension is drawn, for front ends: a dictionary of numbers such as `"offset"`
+(distance of a linear dimension from its geometry, in the sketch unit), `"angle"` (direction
+of a radius leader, in radians) or `"radius"` (of an angle arc). Placements are saved with
+the sketch and removed with their constraint; an empty placement restores the default.
+"""
+function placement!(s::Sketch, id::ConstraintId, p::AbstractDict)
+    haskey(s, id) || throw(KeyError(id))
+    vals = Dict{String,Float64}(string(k) => Float64(v) for (k, v) in p)
+    all(isfinite, values(vals)) || throw(ArgumentError("placement values must be finite"))
+    isempty(vals) ? delete!(s.placements, id.n) : (s.placements[id.n] = vals)
+    id
+end
+placement(s::Sketch, id::ConstraintId) = (haskey(s, id) || throw(KeyError(id)); copy(get(s.placements, id.n, Dict{String,Float64}())))
 
 _value(c::Union{Distance,HorizontalDistance,VerticalDistance,Diameter}) = c.d
 _value(c::Radius) = c.r

@@ -91,17 +91,19 @@ mutable struct Sketch{U<:Unitful.Units}
     entities::Dict{Int,Entity}
     constraints::Dict{Int,Constraint}
     features::Dict{Int,Feature}
+    placements::Dict{Int,Dict{String,Float64}}  # where dimensions are drawn, see placement!
     next::Int
     cache::Any                  # evaluated feature graph, see features.jl
     function Sketch(; unit::Unitful.Units = u"mm")
         dimension(unit) == dimension(u"m") || throw(ArgumentError("sketch unit must be a length unit, got $unit"))
-        new{typeof(unit)}(unit, Float64[], Dict{Int,Entity}(), Dict{Int,Constraint}(), Dict{Int,Feature}(), 1, nothing)
+        new{typeof(unit)}(unit, Float64[], Dict{Int,Entity}(), Dict{Int,Constraint}(), Dict{Int,Feature}(), Dict{Int,Dict{String,Float64}}(), 1, nothing)
     end
 end
 
 function Base.copy(s::Sketch)
     t = Sketch(; unit = s.unit)
     t.x, t.entities, t.constraints, t.features, t.next = copy(s.x), copy(s.entities), copy(s.constraints), copy(s.features), s.next
+    t.placements = Dict(k => copy(v) for (k, v) in s.placements)
     t
 end
 
@@ -202,6 +204,7 @@ function Base.delete!(s::Sketch, id::Id; cascade::Bool = false)
     end
     delete!(s.entities, id.n)
     filter!(((_, c),) -> id ∉ _constrained(c), s.constraints)
+    filter!(((n, _),) -> haskey(s.constraints, n), s.placements)
     _drop_features!(s, id)
     s
 end

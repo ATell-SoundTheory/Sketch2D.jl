@@ -21,6 +21,7 @@ makedocs(
             "Derived features" => "features.md",
             "Profiles, regions and offsets" => "topology.md",
             "Import and export" => "io.md",
+            "Editing sessions" => "editor.md",
         ],
         "Gallery" => "gallery.md",
         "API" => "api.md",

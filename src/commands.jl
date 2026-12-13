@@ -306,6 +306,7 @@ function redo!(ed::Editor)
     ed.dragging = false
     _respond(ed, nothing)
 end
+@doc (@doc undo!) redo!
 
 """
     execute!(ed::Editor, json::AbstractString) -> String

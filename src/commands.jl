@@ -38,7 +38,23 @@ function _constraintview(s::Sketch, id::ConstraintId)
         v = getfield(c, f)
         d[string(f)] = v isa Id ? v.n : v
     end
+    _dimfields!(d, s, id.n)
+    _isdim(c) && (d["name"] = _dimname(s, id.n))
     d
+end
+
+function _parameterviews(s::Sketch)
+    env = _Env(s)
+    map(s.parameters) do p
+        d = Dict{String,Any}("name" => p.name, "kind" => string(p.kind), "expr" => p.expr)
+        try
+            d["value"] = _lookup(env, p.name).v
+        catch err
+            err isa ArgumentError || rethrow()
+            d["error"] = err.msg
+        end
+        d
+    end
 end
 
 function _featureview(s::Sketch, id::FeatureId)
@@ -57,8 +73,9 @@ end
     state(s::Sketch; status = nothing) -> Dict
 
 A JSON-compatible description of the current state for front ends: every entity with its
-coordinates (and the shape of curves), every constraint, every feature with its current
-geometry, and optionally the constraint `status` of each entity (`"full"`, `"under"` or
+coordinates (and the shape of curves), every constraint (dimensions with their `"name"`,
+and `"expr"` and `"reference"` where set), every feature with its current geometry, the
+`"parameters"` (name, kind, expression and value, or an `"error"`), and optionally the constraint `status` of each entity (`"full"`, `"under"` or
 `"over"`, see [`constrained_status`](@ref)).
 """
 function state(s::Sketch; status::Union{Nothing,AbstractDict} = nothing)
@@ -69,6 +86,7 @@ function state(s::Sketch; status::Union{Nothing,AbstractDict} = nothing)
         ents[string(id.n)] = d
     end
     Dict{String,Any}("unit" => string(s.unit),
+                     "parameters" => _parameterviews(s),
                      "entities" => ents,
                      "constraints" => Dict{String,Any}(string(c.n) => _constraintview(s, c) for c in constraints(s)),
                      "features" => Dict{String,Any}(string(f.n) => _featureview(s, f) for f in features(s)))
@@ -88,6 +106,7 @@ function changes(old::AbstractDict, new::AbstractDict)
                                     "removed" => Any[parse(Int, k) for k in keys(o) if !haskey(n, k)])
     end
     old["unit"] == new["unit"] || (out["unit"] = new["unit"])
+    get(old, "parameters", nothing) == new["parameters"] || (out["parameters"] = new["parameters"])
     out
 end
 
@@ -172,9 +191,16 @@ const _COMMANDS = Dict{String,Function}(
     "delete" => (s, a) -> (delete!(s, _entity(s, _arg(a, "id")); cascade = get(a, "cascade", false)); nothing),
     "move" => (s, a) -> move!(s, _entity(s, _arg(a, "id"))::PointId, _num(_arg(a, "x")), _num(_arg(a, "y"))),
     "construction" => (s, a) -> construction!(s, _entity(s, _arg(a, "id")), get(a, "value", true)),
-    "constrain" => (s, a) -> constrain!(s, _validate(s, _constraint(s, _arg(a, "constraint")))),
+    "constrain" => (s, a) -> (spec = _arg(a, "constraint");
+                              constrain!(s, _validate(s, _constraint(s, spec)); reference = Bool(get(spec, "reference", false)),
+                                         name = haskey(spec, "name") ? string(spec["name"]) : nothing)),
     "delete_constraint" => (s, a) -> (delete!(s, ConstraintId(Int(_arg(a, "id")))); nothing),
-    "set_value" => (s, a) -> value!(s, ConstraintId(Int(_arg(a, "id"))), _num(_arg(a, "value"))),
+    "set_value" => (s, a) -> (v = _arg(a, "value"); value!(s, ConstraintId(Int(_arg(a, "id"))), v isa AbstractString ? v : _num(v))),
+    "reference" => (s, a) -> reference!(s, ConstraintId(Int(_arg(a, "id"))), Bool(get(a, "value", true))),
+    "parameter" => (s, a) -> (v = _arg(a, "expr"); parameter!(s, string(_arg(a, "name")), v isa AbstractString ? v : _num(v);
+                                                             kind = haskey(a, "kind") ? Symbol(a["kind"]) : nothing)),
+    "delete_parameter" => (s, a) -> (delete!(s, string(_arg(a, "name"))); nothing),
+    "rename" => (s, a) -> rename!(s, string(_arg(a, "old")), string(_arg(a, "new"))),
     "place" => (s, a) -> placement!(s, ConstraintId(Int(_arg(a, "id"))), _arg(a, "place")),
     "split" => (s, a) -> split!(s, _entity(s, _arg(a, "id")), _pointarg(s, _arg(a, "at"))),
     "trim" => (s, a) -> trim!(s, _entity(s, _arg(a, "id")), _xyarg(_arg(a, "at"))),
@@ -209,7 +235,11 @@ steps.
 Editing operations: `point`, `line`, `segment`, `circle`, `arc`, `delete`, `move`,
 `construction`, `place` (`id`, `place`: where a dimension is drawn, see [`placement!`](@ref)),
 `constrain` (with a `"constraint"` specification as in JSON documents,
-e.g. `{"type": "Tangent", "a": 3, "b": 7}`), `delete_constraint`, `set_value`, `split`,
+e.g. `{"type": "Tangent", "a": 3, "b": 7}`; dimension values may be expressions, and
+`"reference": true` makes a measuring dimension, `"name"` names it), `delete_constraint`,
+`set_value` (`id`, `value`: a number or an expression), `reference` (`id`, `value`),
+`parameter` (`name`, `expr`, `kind`: create or change a parameter, see [`parameter!`](@ref)),
+`delete_parameter` (`name`), `rename` (`old`, `new`: a parameter or dimension), `split`,
 `trim`, `extend`, `fillet`, `chamfer`, `mirror`, `linear_pattern`, `circular_pattern`,
 `tangent_line`, `tangent_circle`, `feature` (with a `"feature"` specification) and
 `delete_feature`.
@@ -218,6 +248,7 @@ Session commands: `drag` (`id`, `x`, `y`; consecutive drags form one undo step, 
 `drag_end`), `solve`, `undo`, `redo`, `new` (`unit`), `load` (`document`).
 
 Queries (no state change): `state` (the full [`state`](@ref)), `hit` (`at`, `tolerance`),
+`evaluate` (`expr`, `kind`: the value of an expression, in the sketch unit or radians),
 `export` (`format`: `"json"`, `"svg"` or `"dxf"`).
 """
 function execute!(ed::Editor, cmd::AbstractDict)
@@ -237,6 +268,11 @@ function _execute!(ed::Editor, op::String, cmd)
     if op == "hit"
         id = hit(s, _xyarg(_arg(cmd, "at")); tolerance = _num(_arg(cmd, "tolerance")))
         return Dict{String,Any}("ok" => true, "result" => id === nothing ? nothing : Dict("id" => id.n, "type" => string(kind(id))))
+    end
+    if op == "evaluate"
+        q = evaluate(s, string(_arg(cmd, "expr")); kind = haskey(cmd, "kind") ? Symbol(cmd["kind"]) : nothing)
+        v = q isa Unitful.Quantity ? (dimension(q) == dimension(u"m") ? _len(s, q) : _ang(q)) : q
+        return Dict{String,Any}("ok" => true, "result" => v)
     end
     if op == "export"
         fmt = string(get(cmd, "format", "json"))

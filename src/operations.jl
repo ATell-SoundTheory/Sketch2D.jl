@@ -75,7 +75,7 @@ function _remap_constraints!(s::Sketch, old::Id, new::Id)
         try
             s.constraints[n] = typeof(c)(args...)
         catch
-            delete!(s.constraints, n)
+            _drop_constraint!(s, n)
         end
     end
 end

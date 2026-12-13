@@ -76,6 +76,23 @@ _setconstruction(e::SegmentEntity, f) = SegmentEntity(e.p1, e.p2, f)
 _setconstruction(e::CircleEntity, f) = CircleEntity(e.c, e.r, f)
 _setconstruction(e::ArcEntity, f) = ArcEntity(e.c, e.a, e.b, e.ccw, f)
 
+# A named value that dimensions can refer to; see parameter!.
+struct Parameter
+    name::String
+    kind::Symbol                # :length, :angle or :number
+    expr::String
+end
+
+# Optional extras of a dimension: a custom name (default "d<id>"), the expression that
+# drives its value, and whether it only measures the geometry (reference dimension).
+struct _Dim
+    name::String
+    expr::String
+    reference::Bool
+end
+_Dim() = _Dim("", "", false)
+_isdefault(d::_Dim) = isempty(d.name) && isempty(d.expr) && !d.reference
+
 """
     Sketch(; unit = u"mm")
 
@@ -92,11 +109,13 @@ mutable struct Sketch{U<:Unitful.Units}
     constraints::Dict{Int,Constraint}
     features::Dict{Int,Feature}
     placements::Dict{Int,Dict{String,Float64}}  # where dimensions are drawn, see placement!
+    parameters::Vector{Parameter}               # see parameter!
+    dims::Dict{Int,_Dim}                        # names, expressions, reference flags
     next::Int
     cache::Any                  # evaluated feature graph, see features.jl
     function Sketch(; unit::Unitful.Units = u"mm")
         dimension(unit) == dimension(u"m") || throw(ArgumentError("sketch unit must be a length unit, got $unit"))
-        new{typeof(unit)}(unit, Float64[], Dict{Int,Entity}(), Dict{Int,Constraint}(), Dict{Int,Feature}(), Dict{Int,Dict{String,Float64}}(), 1, nothing)
+        new{typeof(unit)}(unit, Float64[], Dict{Int,Entity}(), Dict{Int,Constraint}(), Dict{Int,Feature}(), Dict{Int,Dict{String,Float64}}(), Parameter[], Dict{Int,_Dim}(), 1, nothing)
     end
 end
 
@@ -104,6 +123,7 @@ function Base.copy(s::Sketch)
     t = Sketch(; unit = s.unit)
     t.x, t.entities, t.constraints, t.features, t.next = copy(s.x), copy(s.entities), copy(s.constraints), copy(s.features), s.next
     t.placements = Dict(k => copy(v) for (k, v) in s.placements)
+    t.parameters, t.dims = copy(s.parameters), copy(s.dims)
     t
 end
 
@@ -203,8 +223,7 @@ function Base.delete!(s::Sketch, id::Id; cascade::Bool = false)
         foreach(d -> haskey(s, d) && delete!(s, d; cascade = true), deps)
     end
     delete!(s.entities, id.n)
-    filter!(((_, c),) -> id ∉ _constrained(c), s.constraints)
-    filter!(((n, _),) -> haskey(s.constraints, n), s.placements)
+    foreach(n -> _drop_constraint!(s, n), [n for (n, c) in s.constraints if id in _constrained(c)])
     _drop_features!(s, id)
     s
 end

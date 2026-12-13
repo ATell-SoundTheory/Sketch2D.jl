@@ -294,16 +294,38 @@ end
 
 """
     constrain!(s, c::Constraint...) -> Id{:constraint} or Vector
+    constrain!(s, c::Constraint; reference = false, name = nothing)
 
-Add constraints to the sketch. Dimensions may be `Unitful` quantities or plain numbers in
-the sketch unit (angles in radians). The sketch is not solved automatically; call
-[`solve!`](@ref).
+Add constraints to the sketch. Dimensions may be `Unitful` quantities, plain numbers in
+the sketch unit (angles in radians) or expressions (strings, see [`parameter!`](@ref)),
+which keep the dimension up to date with the names they refer to. The sketch is not
+solved automatically; call [`solve!`](@ref).
+
+A `reference` dimension does not constrain the sketch: it measures the geometry, and its
+value is updated by every solve (its given value is ignored). A dimension can be given a
+`name` for use in expressions; otherwise it is called `d<id>`, e.g. `d12`.
 """
-function constrain!(s::Sketch, c::Constraint)
-    c = _normalize(s, _validate(s, c))
+function constrain!(s::Sketch, c::Constraint; reference::Bool = false, name::Union{Nothing,AbstractString} = nothing)
+    _validate(s, c)
+    (reference || name !== nothing) && !_isdim(c) && throw(ArgumentError("only dimensions can be references or have names"))
     n = s.next
-    s.next += 1
-    s.constraints[n] = c
+    expr = _isdim(c) && _value(c) isa AbstractString ? String(_value(c)) : ""
+    reference && (expr = "")
+    _transaction(s) do
+        if reference
+            c = _withvalue(c, _isangle(c) ? 0.0 : 1.0)
+            c = _withvalue(c, _measure(s.x, s, _normalize(s, c)))
+        elseif !isempty(expr)
+            c = _withvalue(c, _evaluate(s, expr, _dimkind(c), "d$n"))
+            _ispure(expr) && (expr = "")
+        end
+        c = _normalize(s, c)
+        s.next += 1
+        s.constraints[n] = c
+        name === nothing || name == "d$n" || _checkname(s, name)
+        d = _Dim(name === nothing || name == "d$n" ? "" : String(name), expr, reference)
+        _isdefault(d) || (s.dims[n] = d)
+    end
     ConstraintId(n)
 end
 constrain!(s::Sketch, cs::Constraint...) = ConstraintId[constrain!(s, c) for c in cs]
@@ -320,9 +342,19 @@ end
 
 function Base.delete!(s::Sketch, id::ConstraintId)
     haskey(s, id) || throw(KeyError(id))
-    delete!(s.constraints, id.n)
-    delete!(s.placements, id.n)
+    _drop_constraint!(s, id.n)
     s
+end
+
+# Remove a constraint with its placement and extras; expressions that refer to it by name
+# keep its last value instead.
+function _drop_constraint!(s::Sketch, n::Int)
+    c = s.constraints[n]
+    _isdim(c) && _freeze!(s, _dimname(s, n), _literal(s, _value(c), _dimkind(c)))
+    delete!(s.constraints, n)
+    delete!(s.placements, n)
+    delete!(s.dims, n)
+    nothing
 end
 
 """
@@ -343,9 +375,20 @@ function placement!(s::Sketch, id::ConstraintId, p::AbstractDict)
 end
 placement(s::Sketch, id::ConstraintId) = (haskey(s, id) || throw(KeyError(id)); copy(get(s.placements, id.n, Dict{String,Float64}())))
 
+const _Dimension = Union{Distance,HorizontalDistance,VerticalDistance,Radius,Diameter,Angle}
+_isdim(c::Constraint) = c isa _Dimension
+_isangle(c::Constraint) = c isa Angle
+_dimkind(c::Constraint) = _isangle(c) ? :angle : :length
+
 _value(c::Union{Distance,HorizontalDistance,VerticalDistance,Diameter}) = c.d
 _value(c::Radius) = c.r
 _value(c::Angle) = c.angle
+
+_withvalue(c::Angle, v) = Angle(c.a, c.v, c.b, v)
+_withvalue(c::Radius, v) = Radius(c.c, v)
+_withvalue(c::Diameter, v) = Diameter(c.c, v)
+_withvalue(c::Union{Distance,HorizontalDistance,VerticalDistance}, v) = typeof(c).name.wrapper(c.a, c.b, v)
+_withvalue(c::Constraint, v) = throw(ArgumentError("$(nameof(typeof(c))) has no value"))
 
 """
     value(s, id::Id{:constraint})
@@ -357,22 +400,26 @@ value(s::Sketch, id::ConstraintId) = (c = s[id]; c isa Angle ? _qang(c.angle) : 
 """
     value!(s, id::Id{:constraint}, v)
 
-Change the dimension of a dimensional constraint; call [`solve!`](@ref) afterwards.
+Change the dimension of a dimensional constraint to a number, quantity or expression
+(see [`parameter!`](@ref)); call [`solve!`](@ref) afterwards. Dimensions that refer to
+this one follow. Reference dimensions cannot be set.
 """
 function value!(s::Sketch, id::ConstraintId, v)
     c = s[id]
-    new = if c isa Angle
-        Angle(c.a, c.v, c.b, v)
-    elseif c isa Radius
-        Radius(c.c, v)
-    elseif c isa Diameter
-        Diameter(c.c, v)
-    elseif c isa Union{Distance,HorizontalDistance,VerticalDistance}
-        typeof(c).name.wrapper(c.a, c.b, v)
-    else
-        throw(ArgumentError("$(nameof(typeof(c))) has no value"))
+    _isdim(c) || throw(ArgumentError("$(nameof(typeof(c))) has no value"))
+    d = get(s.dims, id.n, _Dim())
+    d.reference && throw(ArgumentError("$(_dimname(s, id.n)) is measured from the sketch and cannot be set"))
+    expr = v isa AbstractString ? String(v) : ""
+    _transaction(s) do
+        if isempty(expr)
+            s.constraints[id.n] = _normalize(s, _withvalue(c, v))
+        else
+            s.constraints[id.n] = _normalize(s, _withvalue(c, _evaluate(s, expr, _dimkind(c), _dimname(s, id.n))))
+            _ispure(expr) && (expr = "")
+        end
+        _setdim!(s, id.n, _Dim(d.name, expr, false))
+        _recompute!(s)
     end
-    s.constraints[id.n] = _normalize(s, new)
     id
 end
 

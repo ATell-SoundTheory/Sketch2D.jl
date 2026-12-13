@@ -11,6 +11,8 @@
         solve!(s)
         arc, r = fillet!(s, e[2], e[3]; radius = 5)
         value!(s, r, 6)
+        parameter!(s, "w", "40")
+        value!(s, r, "w / 8 + 1 mm")
         solve!(s)
         drag!(s, p[3], (45, 25))
         constrained_status(s)
@@ -31,6 +33,7 @@
         execute!(ed, Dict{String,Any}("op" => "constrain", "constraint" => Dict{String,Any}("type" => "Horizontal", "a" => e[1].n)))
         execute!(ed, Dict{String,Any}("op" => "drag", "id" => p[3].n, "x" => 44, "y" => 24))
         execute!(ed, Dict{String,Any}("op" => "drag_end"))
+        execute!(ed, Dict{String,Any}("op" => "evaluate", "expr" => "2 * w + sin(30) * 1 inch"))
         execute!(ed, Dict{String,Any}("op" => "undo"))
         execute!(ed, Dict{String,Any}("op" => "redo"))
     end

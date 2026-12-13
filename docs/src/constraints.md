@@ -68,3 +68,39 @@ delete!(s, k)
 drag!(s, c, (10, 40))       # c follows the pointer as far as the constraints allow
 coordinates(s, c)
 ```
+
+## Parameters and expressions
+
+Named parameters make a sketch reusable: dimensions can be given as expressions that refer
+to parameters and to other dimensions by name, and follow when those change. Every
+dimension is called `d<id>` unless it is renamed with [`rename!`](@ref).
+
+```@example cs
+p = Sketch()
+o, q, r = point!(p, 0, 0), point!(p, 50, 3), point!(p, 52, 20)
+base, side = segment!(p, o, q), segment!(p, q, r)
+parameter!(p, "width", "80")              # a length in the sketch unit
+parameter!(p, "wall", "width / 10")
+constrain!(p, Fix(o), Horizontal(base), Perpendicular(base, side))
+len = constrain!(p, Distance(base, "width - 2 * wall"))
+constrain!(p, Distance(side, "$(dimname(p, len)) / 2 + 1 inch"))
+solve!(p)
+parameter!(p, "width", "100 mm")
+solve!(p)
+value(p, len)
+```
+
+Expressions use `+ - * / ^`, parentheses, `pi`, `sqrt`, `abs`, `min`, `max` and the
+trigonometric functions, with units after numbers (`3 mm`, `1 inch`, `30°`, `0.5 rad`).
+Lengths and angles are checked: `width + 30°` is an error. A plain number takes the unit
+it is combined with, so `"30"` is 30 mm for a distance and 30° for an angle. Expressions
+are parsed by Sketch2D itself, so documents never run code.
+
+A reference dimension measures the geometry instead of constraining it; its value is
+updated by every solve and can be used in parameters, but not in driving dimensions:
+
+```@example cs
+diag = constrain!(p, Distance(o, r, 0); reference = true)
+solve!(p)
+value(p, diag)
+```

@@ -34,6 +34,7 @@ end
 function _equations(s::Sketch)
     eqs = Pair{Int,Constraint}[0 => ArcRadius(a) for a in entities(s; kind = :arc)]
     for n in sort!(collect(keys(s.constraints)))
+        _isreference(s, n) && continue
         push!(eqs, n => s.constraints[n])
     end
     eqs
@@ -230,6 +231,7 @@ function _result(s, eqs, iters, t, analyze, x0)
         SolveResult(status, res, iters, nothing, ConstraintId[], ConstraintId[])
     end
     status != :ok && x0 !== nothing && (s.x .= x0)
+    _measure!(s)
     r
 end
 

@@ -34,6 +34,7 @@ function todict(s::Sketch)
             v = getfield(c, f)
             d[string(f)] = v isa Id ? v.n : v
         end
+        _dimfields!(d, s, n)
         push!(cons, d)
     end
     feats = Dict{String,Any}[]
@@ -48,7 +49,27 @@ function todict(s::Sketch)
     end
     Dict{String,Any}("format" => "Sketch2D", "version" => FORMAT_VERSION, "unit" => string(s.unit), "next" => s.next, "entities" => ents,
                      "constraints" => cons, "features" => feats,
-                     "placements" => Dict{String,Any}(string(n) => copy(p) for (n, p) in s.placements))
+                     "placements" => Dict{String,Any}(string(n) => copy(p) for (n, p) in s.placements),
+                     "parameters" => Any[Dict{String,Any}("name" => p.name, "kind" => string(p.kind), "expr" => p.expr) for p in s.parameters])
+end
+
+# the extras of a dimension, as stored in documents and shown to front ends
+function _dimfields!(d::AbstractDict, s::Sketch, n::Int)
+    m = get(s.dims, n, nothing)
+    m === nothing && return d
+    isempty(m.name) || (d["name"] = m.name)
+    isempty(m.expr) || (d["expr"] = m.expr)
+    m.reference && (d["reference"] = true)
+    d
+end
+
+function _readdim!(s::Sketch, n::Int, d::AbstractDict)
+    name, expr, ref = string(get(d, "name", "")), string(get(d, "expr", "")), Bool(get(d, "reference", false))
+    (isempty(name) && isempty(expr) && !ref) && return
+    _isdim(s.constraints[n]) || throw(ArgumentError("constraint $n is not a dimension"))
+    isempty(name) || name == "d$n" || _checkname(s, name)
+    isempty(expr) || _parse(s, expr)
+    _setdim!(s, n, _Dim(name == "d$n" ? "" : name, ref ? "" : expr, ref))
 end
 
 const _CONSTRAINT_TYPES = Dict{String,DataType}(
@@ -99,7 +120,8 @@ function _constraint(s::Sketch, d::AbstractDict)
     end
     args = map(fieldnames(T)) do f
         FT = fieldtype(T, f)
-        v = _field(d, f, FT)
+        # the value of a reference dimension is measured
+        v = FT == Float64 && !haskey(d, string(f)) && get(d, "reference", false) == true ? 0.0 : _field(d, f, FT)
         if v isa Integer && typeintersect(FT, Id) !== Union{}
             e = get(s.entities, Int(v), nothing)
             e === nothing && throw(ArgumentError(join(("constraint", get(d, "id", "")), " ") |> strip |> x -> "$x refers to missing entity $v"))
@@ -112,7 +134,8 @@ function _constraint(s::Sketch, d::AbstractDict)
             v
         end
     end
-    T(args...)
+    # expressions (strings) as values, see constrain!
+    any(a -> a isa AbstractString, args) ? T.name.wrapper(args...) : T(args...)
 end
 
 """
@@ -152,8 +175,17 @@ function fromdict(d::AbstractDict)
         n = Int(cd["id"])
         (haskey(s.entities, n) || haskey(s.constraints, n)) && throw(ArgumentError("duplicate id $n"))
         s.constraints[n] = _validate(s, _constraint(s, cd))
+        _readdim!(s, n, cd)
         maxid = max(maxid, n)
     end
+    for pd in get(d, "parameters", Any[])
+        name, kind = string(pd["name"]), Symbol(get(pd, "kind", "length"))
+        _checkname(s, name)
+        kind in _KINDS || throw(ArgumentError("unknown parameter kind $kind"))
+        push!(s.parameters, Parameter(name, kind, string(pd["expr"])))
+        _parse(s, pd["expr"])
+    end
+    _recompute!(s)
     for fd in sort(get(d, "features", Any[]); by = f -> f["id"])
         n = Int(fd["id"])
         (haskey(s.entities, n) || haskey(s.constraints, n) || haskey(s.features, n)) && throw(ArgumentError("duplicate id $n"))

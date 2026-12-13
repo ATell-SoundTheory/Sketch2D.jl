@@ -29,6 +29,7 @@ export pga, cga, cycle, intersections, closest_point, hit, boundingbox
 export Constraint, ConstraintId, constrain!, constraints, value, value!, residual, placement!, placement
 export Coincident, PointOn, Midpoint, Horizontal, Vertical, Parallel, Perpendicular, Collinear, Angle, Tangent
 export Concentric, Equal, Symmetry, Distance, HorizontalDistance, VerticalDistance, Radius, Diameter, Fix
+export Parameter, parameter!, parameter, parameters, expression, evaluate, dimname, rename!, reference!, isreference
 export SolveResult, solve!, drag!, dof, constrained_status
 export split!, trim!, extend!, fillet!, chamfer!, mirror!, linear_pattern!, circular_pattern!
 export tangent_lines, tangent_line!, tangent_circles, tangent_circle!
@@ -43,6 +44,7 @@ export todict, fromdict, write_json, read_json, svg, write_svg, write_dxf
 include("document.jl")
 include("geometry.jl")
 include("constraints.jl")
+include("parameters.jl")
 include("solver.jl")
 include("operations.jl")
 include("features.jl")

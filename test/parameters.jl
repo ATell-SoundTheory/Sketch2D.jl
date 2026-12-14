@@ -190,9 +190,14 @@ end
         ed = Editor(s)
         @test ed.last["globals"] == [Dict("name" => "turn", "value" => 30.0), Dict("name" => "w", "value" => 60.0)]
         execute!(ed, Dict{String,Any}("op" => "point", "x" => 5, "y" => 5))
-        globals!(ed.sketch, Dict("w" => 80.0, "turn" => 30))
+        r = globals!(ed, Dict("w" => 80.0, "turn" => 30))
+        @test r["ok"] && !isempty(r["changes"]["entities"]["updated"]) && r["undo"] == 1      # no undo step
+        @test r["changes"]["globals"][2] == Dict("name" => "w", "value" => 80.0)
+        @test globals!(ed, Dict("w" => 80.0, "turn" => 30))["result"] === nothing
+        @test !globals!(ed, Dict("turn" => 30))["ok"] && globals(ed.sketch)["w"] == 80
         undo!(ed)
         @test globals(ed.sketch)["w"] == 80 && value(ed.sketch, d) ≈ 40u"mm"
+        @test hypot(ustrip.(coordinates(ed.sketch, b))...) ≈ 40       # solved again
         # the sketch's own names come first
         p = Sketch()
         globals!(p, Dict("w" => 40.0))

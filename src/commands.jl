@@ -158,6 +158,7 @@ function _restore!(ed::Editor, snap::AbstractDict)
     if ed.sketch.globals != g
         try
             globals!(ed.sketch, g)
+            ed.autosolve && solve!(ed.sketch)
         catch err
             err isa ArgumentError || rethrow()
         end
@@ -360,6 +361,27 @@ function _push_undo!(ed::Editor, snap = _snapshot(ed.sketch))
     push!(ed.undo, snap)
     length(ed.undo) > ed.history && popfirst!(ed.undo)
     empty!(ed.redo)
+end
+
+"""
+    globals!(ed::Editor, values) -> Dict
+
+Set the host's values of the editor's sketch (see [`globals!`](@ref)) and solve (if
+`autosolve`), without an undo step; the answer reports the changes like
+[`execute!`](@ref), for the host to pass on to front ends. Nothing changes if the values
+are the same.
+"""
+function globals!(ed::Editor, vals::AbstractDict)
+    g = Dict{String,Float64}(string(k) => Float64(v) for (k, v) in vals)
+    g == ed.sketch.globals && return Dict{String,Any}("ok" => true, "result" => nothing)
+    try
+        globals!(ed.sketch, g)
+        solved = ed.autosolve ? solve!(ed.sketch) : nothing
+        _respond(ed, nothing; solved)
+    catch err
+        err isa ArgumentError || rethrow()
+        Dict{String,Any}("ok" => false, "op" => "globals", "error" => err.msg)
+    end
 end
 
 """

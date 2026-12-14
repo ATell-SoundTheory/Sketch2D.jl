@@ -117,6 +117,22 @@ parameter!(p, "holes", "5")
 value(p, row, :n), value(p, row, :dx)
 ```
 
+An application that hosts sketches, such as a 3D modeller, can give them its own values
+with [`globals!`](@ref): expressions use them by name like parameters, as plain numbers
+(the sketch's parameters and dimensions take precedence).
+
+```@example cs
+q = Sketch()
+a, b = point!(q, 0, 0), point!(q, 10, 0)
+globals!(q, Dict("plate" => 60.0))
+constrain!(q, Fix(a))
+side = constrain!(q, Distance(a, b, "plate / 2"))
+solve!(q)
+globals!(q, Dict("plate" => 80.0))
+solve!(q)
+value(q, side)
+```
+
 Named sets of parameter values, such as the sizes of a part family, are saved with
 [`configuration!`](@ref) and applied with [`apply!`](@ref):
 

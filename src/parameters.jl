@@ -303,6 +303,8 @@ function _lookup(env::_Env, name::String)
         else
             _Q(_value(c), _KINDDIMS[kind]..., false, "")
         end
+    elseif haskey(s.globals, name)
+        _Q(s.globals[name], 0, 0, true, "")       # a plain number, like a literal
     else
         throw(ArgumentError("unknown name \"$name\""))
     end
@@ -505,6 +507,35 @@ function parameter!(s::Sketch, name::AbstractString, value; kind::Union{Nothing,
     end
     String(name)
 end
+
+"""
+    globals!(s, values) -> s
+    globals(s) -> Dict{String,Float64}
+
+Set (or get) values that an application hosting the sketch provides, such as the
+parameters of a 3D design: expressions can use them by name like parameters (the
+sketch's own parameters and dimensions take precedence). They are plain numbers, so they
+take the unit they are used with: `"width / 2"` is in the sketch unit for a distance, and
+a value of 30 is 30° for an angle. Dimensions that use them follow; call
+[`solve!`](@ref) afterwards. The values are saved with the sketch (see [`todict`](@ref)),
+so that it loads without the host.
+"""
+function globals!(s::Sketch, vals::AbstractDict)
+    g = Dict{String,Float64}(string(k) => Float64(v) for (k, v) in vals)
+    all(isfinite, values(g)) || throw(ArgumentError("the values must be finite"))
+    old = s.globals
+    _transaction(s) do
+        s.globals = g
+        try
+            _recompute!(s)
+        catch
+            s.globals = old
+            rethrow()
+        end
+    end
+    s
+end
+globals(s::Sketch) = copy(s.globals)
 
 """
     parameters(s) -> Vector{String}

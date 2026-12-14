@@ -113,11 +113,12 @@ mutable struct Sketch{U<:Unitful.Units}
     dims::Dict{Int,_Dim}                        # names, expressions, reference flags
     fexprs::Dict{Int,Dict{String,String}}       # expressions of feature values
     configurations::Vector{Pair{String,Dict{String,String}}}  # named sets of parameter values
+    globals::Dict{String,Float64}               # values from a host application, see globals!
     next::Int
     cache::Any                  # evaluated feature graph, see features.jl
     function Sketch(; unit::Unitful.Units = u"mm")
         dimension(unit) == dimension(u"m") || throw(ArgumentError("sketch unit must be a length unit, got $unit"))
-        new{typeof(unit)}(unit, Float64[], Dict{Int,Entity}(), Dict{Int,Constraint}(), Dict{Int,Feature}(), Dict{Int,Dict{String,Float64}}(), Parameter[], Dict{Int,_Dim}(), Dict{Int,Dict{String,String}}(), Pair{String,Dict{String,String}}[], 1, nothing)
+        new{typeof(unit)}(unit, Float64[], Dict{Int,Entity}(), Dict{Int,Constraint}(), Dict{Int,Feature}(), Dict{Int,Dict{String,Float64}}(), Parameter[], Dict{Int,_Dim}(), Dict{Int,Dict{String,String}}(), Pair{String,Dict{String,String}}[], Dict{String,Float64}(), 1, nothing)
     end
 end
 
@@ -126,6 +127,7 @@ function Base.copy(s::Sketch)
     t.x, t.entities, t.constraints, t.features, t.next = copy(s.x), copy(s.entities), copy(s.constraints), copy(s.features), s.next
     t.placements = Dict(k => copy(v) for (k, v) in s.placements)
     t.parameters, t.dims, t.fexprs, t.configurations = copy(s.parameters), copy(s.dims), copy(s.fexprs), copy(s.configurations)
+    t.globals = copy(s.globals)
     t
 end
 

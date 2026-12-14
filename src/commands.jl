@@ -88,6 +88,7 @@ function state(s::Sketch; status::Union{Nothing,AbstractDict} = nothing)
     end
     Dict{String,Any}("unit" => string(s.unit),
                      "parameters" => _parameterviews(s),
+                     "globals" => Any[Dict{String,Any}("name" => k, "value" => s.globals[k]) for k in sort!(collect(keys(s.globals)))],
                      "configurations" => Any[Dict{String,Any}("name" => c, "values" => copy(v), "active" => _isactive(s, v))
                                              for (c, v) in s.configurations],
                      "entities" => ents,
@@ -110,6 +111,7 @@ function changes(old::AbstractDict, new::AbstractDict)
     end
     old["unit"] == new["unit"] || (out["unit"] = new["unit"])
     get(old, "parameters", nothing) == new["parameters"] || (out["parameters"] = new["parameters"])
+    get(old, "globals", nothing) == get(new, "globals", nothing) || (out["globals"] = get(new, "globals", Any[]))
     get(old, "configurations", nothing) == new["configurations"] || (out["configurations"] = new["configurations"])
     out
 end
@@ -149,9 +151,17 @@ _snapshot(s::Sketch) = todict(s)
 
 # ids are never reused: the restored sketch continues counting from the newest state
 function _restore!(ed::Editor, snap::AbstractDict)
-    next = ed.sketch.next
+    next, g = ed.sketch.next, ed.sketch.globals
     ed.sketch = fromdict(snap)
     ed.sketch.next = max(ed.sketch.next, next)
+    # the host's values are current, not those of the snapshot
+    if ed.sketch.globals != g
+        try
+            globals!(ed.sketch, g)
+        catch err
+            err isa ArgumentError || rethrow()
+        end
+    end
     ed
 end
 

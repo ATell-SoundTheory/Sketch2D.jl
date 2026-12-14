@@ -52,7 +52,8 @@ function todict(s::Sketch)
                      "constraints" => cons, "features" => feats,
                      "placements" => Dict{String,Any}(string(n) => copy(p) for (n, p) in s.placements),
                      "parameters" => Any[Dict{String,Any}("name" => p.name, "kind" => string(p.kind), "expr" => p.expr) for p in s.parameters],
-                     "configurations" => Any[Dict{String,Any}("name" => c, "values" => copy(v)) for (c, v) in s.configurations])
+                     "configurations" => Any[Dict{String,Any}("name" => c, "values" => copy(v)) for (c, v) in s.configurations],
+                     (isempty(s.globals) ? () : ("globals" => Dict{String,Any}(k => v for (k, v) in s.globals),))...)
 end
 
 # the extras of a dimension, as stored in documents and shown to front ends
@@ -211,6 +212,7 @@ function fromdict(d::AbstractDict)
         s.placements[parse(Int, k)] = Dict{String,Float64}(string(a) => Float64(b) for (a, b) in p)
     end
     s.next = max(maxid + 1, Int(get(d, "next", 0)))
+    s.globals = Dict{String,Float64}(string(k) => Float64(v) for (k, v) in get(d, "globals", Dict{String,Any}()))
     _recompute!(s)
     s
 end

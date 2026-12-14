@@ -29,7 +29,7 @@ export pga, cga, cycle, intersections, closest_point, hit, boundingbox
 export Constraint, ConstraintId, constrain!, constraints, value, value!, residual, placement!, placement
 export Coincident, PointOn, Midpoint, Horizontal, Vertical, Parallel, Perpendicular, Collinear, Angle, Tangent
 export Concentric, Equal, Symmetry, Distance, HorizontalDistance, VerticalDistance, Radius, Diameter, Fix
-export Parameter, parameter!, parameter, parameters, expression, evaluate, dimname, rename!, reference!, isreference
+export Parameter, parameter!, parameter, parameters, globals!, globals, expression, evaluate, dimname, rename!, reference!, isreference
 export configuration!, configuration, configurations, apply!, delete_configuration!
 export SolveResult, solve!, drag!, dof, constrained_status
 export split!, trim!, extend!, fillet!, chamfer!, mirror!, linear_pattern!, circular_pattern!

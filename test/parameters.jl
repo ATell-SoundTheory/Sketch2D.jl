@@ -165,4 +165,38 @@ end
     @test !any(c["active"] for c in ed.last["configurations"])
     execute!(ed, Dict{String,Any}("op" => "apply_configuration", "name" => "large"))
     @test ed.last["parameters"][1]["value"] ≈ 50
+
+    @testset "globals" begin
+        s = Sketch()
+        a, b = point!(s, 0, 0), point!(s, 10, 0)
+        l = segment!(s, a, b)
+        @test_throws ArgumentError constrain!(s, Distance(a, b, "w / 2"))
+        globals!(s, Dict("w" => 40.0, "turn" => 30))
+        d = constrain!(s, Fix(a), Distance(a, b, "w / 2"))[2]
+        h = line!(s, a, 0.0)
+        constrain!(s, Horizontal(h), Angle(h, l, "turn"))   # plain numbers: degrees for an angle
+        solve!(s)
+        @test value(s, d) ≈ 20u"mm" && isapprox(abs(ustrip(coordinates(s, b)[2])), 20 * sind(30); atol = 1e-9)
+        globals!(s, Dict("w" => 60.0, "turn" => 30))
+        solve!(s)
+        @test value(s, d) ≈ 30u"mm" && globals(s)["w"] == 60
+        # a value that is used can't go away; the old values stay
+        @test_throws ArgumentError globals!(s, Dict("turn" => 30))
+        @test globals(s)["w"] == 60 && value(s, d) ≈ 30u"mm"
+        # saved with the sketch, so that it loads on its own
+        t = read_json(IOBuffer(sprint(write_json, s)))
+        @test globals(t) == globals(s) && expression(t, d) == "w / 2"
+        # editors show them, and undo keeps the current values
+        ed = Editor(s)
+        @test ed.last["globals"] == [Dict("name" => "turn", "value" => 30.0), Dict("name" => "w", "value" => 60.0)]
+        execute!(ed, Dict{String,Any}("op" => "point", "x" => 5, "y" => 5))
+        globals!(ed.sketch, Dict("w" => 80.0, "turn" => 30))
+        undo!(ed)
+        @test globals(ed.sketch)["w"] == 80 && value(ed.sketch, d) ≈ 40u"mm"
+        # the sketch's own names come first
+        p = Sketch()
+        globals!(p, Dict("w" => 40.0))
+        parameter!(p, "w", "10")
+        @test evaluate(p, "w") ≈ 10u"mm"
+    end
 end

@@ -10,6 +10,10 @@ end
     ps = profiles(s)
     @test length(ps) == 1 && ps[1].closed && length(ps[1].shapes) == 6
     @test area(ps[1]) ≈ 1825u"mm^2"
+    # each shape remembers its entity: a stable name for what is made from it
+    @test sort(ps[1].tags) == sort([string(id.n) for id in segs])
+    c = circle!(s, (10, 10), 3)
+    @test only(p.tags for p in profiles(s) if length(p.shapes) == 1) == [string(c.n)]
     @test area(ps[1]; signed = true) ≈ 1825u"mm^2"           # counterclockwise
     @test perimeter(ps[1]) ≈ 210u"mm"
     # centroid of the L: rectangles 60×20 at (30, 10) and 25×25 at (12.5, 32.5)

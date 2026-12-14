@@ -17,7 +17,10 @@ struct Profile{U}
     shapes::Vector{Shape}
     closed::Bool
     unit::U
+    tags::Vector{String}      # the source of each shape: an entity number, or "feature.k"
 end
+Profile{U}(shapes, closed, unit) where {U} = Profile{U}(shapes, closed, unit, fill("", length(shapes)))
+Profile(shapes, closed, unit::U) where {U} = Profile{U}(shapes, closed, unit)
 
 Base.show(io::IO, p::Profile) = print(io, p.closed ? "closed" : "open", " Profile(", length(p.shapes), " shapes)")
 
@@ -34,18 +37,21 @@ end
 Base.show(io::IO, r::Region) = print(io, "Region(", length(r.outer.shapes), " shapes, ", length(r.holes), " holes)")
 
 function _all_shapes(s::Sketch; construction::Bool = false, features::Bool = true)
-    shapes = Shape[]
+    shapes, tags = Shape[], String[]
     for id in entities(s)
         id isa Union{SegmentId,ArcId,CircleId} || continue
         !construction && isconstruction(s, id) && continue
         push!(shapes, shape(s, id))
+        push!(tags, string(id.n))
     end
     if features
         for f in Sketch2D.features(s)
-            append!(shapes, something(geometry(s, f), Shape[]))
+            g = something(geometry(s, f), Shape[])
+            append!(shapes, g)
+            append!(tags, ("$(f.n).$k" for k in eachindex(g)))
         end
     end
-    shapes
+    shapes, tags
 end
 
 """
@@ -57,14 +63,16 @@ the geometry of derived features) into profiles by joining end points that coinc
 within `tol`. Circles are closed profiles on their own. Chains stop at branch points where
 more than two curves meet.
 """
-profiles(s::Sketch; construction::Bool = false, features::Bool = true, tol::Real = sqrt(_tol(s))) =
-    profiles(_all_shapes(s; construction, features), s.unit; tol)
+function profiles(s::Sketch; construction::Bool = false, features::Bool = true, tol::Real = sqrt(_tol(s)))
+    shapes, tags = _all_shapes(s; construction, features)
+    profiles(shapes, s.unit; tol, tags)
+end
 
-function profiles(shapes::AbstractVector{<:Shape}, unit; tol::Real = 1e-7)
+function profiles(shapes::AbstractVector{<:Shape}, unit; tol::Real = 1e-7, tags = fill("", length(shapes)))
     out = Profile{typeof(unit)}[]
-    open = Shape[]
-    for sh in shapes
-        sh isa CircleShape ? push!(out, Profile{typeof(unit)}(Shape[sh], true, unit)) : push!(open, sh)
+    open, otags = Shape[], String[]
+    for (sh, tg) in zip(shapes, tags)
+        sh isa CircleShape ? push!(out, Profile{typeof(unit)}(Shape[sh], true, unit, [tg])) : (push!(open, sh); push!(otags, tg))
     end
     # cluster end points into vertices
     verts = NTuple{2,Float64}[]
@@ -77,7 +85,7 @@ function profiles(shapes::AbstractVector{<:Shape}, unit; tol::Real = 1e-7)
     end
     used = falses(length(open))
     # walk from vertex v along unused shapes as long as the chain does not branch
-    function walk!(chain, v)
+    function walk!(chain, ctags, v)
         while true
             length(incident[v]) == 2 || return v
             k = findfirst(i -> !used[i], incident[v])
@@ -86,6 +94,7 @@ function profiles(shapes::AbstractVector{<:Shape}, unit; tol::Real = 1e-7)
             used[i] = true
             a, b = ends[i]
             push!(chain, a == v ? open[i] : _reverse(open[i]))
+            push!(ctags, otags[i])
             v = a == v ? b : a
         end
     end
@@ -97,8 +106,9 @@ function profiles(shapes::AbstractVector{<:Shape}, unit; tol::Real = 1e-7)
             used[i] = true
             a, b = ends[i]
             chain = Shape[a == v ? open[i] : _reverse(open[i])]
-            w = walk!(chain, a == v ? b : a)
-            push!(out, Profile{typeof(unit)}(chain, w == v && length(incident[v]) == 2, unit))
+            ctags = [otags[i]]
+            w = walk!(chain, ctags, a == v ? b : a)
+            push!(out, Profile{typeof(unit)}(chain, w == v && length(incident[v]) == 2, unit, ctags))
         end
     end
     out

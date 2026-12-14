@@ -585,13 +585,32 @@ dimname(s::Sketch, id::ConstraintId) = (_isdim(s[id]) || throw(ArgumentError("$i
 """
     rename!(s, old, new) -> new
 
-Rename a parameter or a dimension; expressions that refer to it are updated. A dimension
-gets its default name `d<id>` back when renamed to that (or to `""`).
+Rename a parameter, a dimension or a value of the host (see [`globals!`](@ref));
+expressions that refer to it are updated. A dimension gets its default name `d<id>` back
+when renamed to that (or to `""`).
 """
 function rename!(s::Sketch, old::AbstractString, new::AbstractString)
     old == new && return String(new)
     k = findfirst(p -> p.name == old, s.parameters)
     n = k === nothing ? get(_Env(s).dimnames, old, nothing) : nothing
+    if k === nothing && n === nothing && haskey(s.globals, old)
+        # the host renamed one of its values: follow in the expressions
+        _checkname(s, new)
+        g = copy(s.globals)
+        g[String(new)] = pop!(g, old)
+        oldg = s.globals
+        _transaction(s) do
+            s.globals = g
+            try
+                _rewrite!(s, old, new)
+                _recompute!(s)
+            catch
+                s.globals = oldg
+                rethrow()
+            end
+        end
+        return String(new)
+    end
     k === nothing && n === nothing && throw(ArgumentError("unknown name \"$old\""))
     reset = n !== nothing && (new == "" || new == "d$n")
     reset || _checkname(s, new)

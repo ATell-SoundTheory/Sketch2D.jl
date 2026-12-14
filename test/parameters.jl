@@ -198,6 +198,8 @@ end
         undo!(ed)
         @test globals(ed.sketch)["w"] == 80 && value(ed.sketch, d) ≈ 40u"mm"
         @test hypot(ustrip.(coordinates(ed.sketch, b))...) ≈ 40       # solved again
+        rename!(ed.sketch, "w", "width")
+        @test expression(ed.sketch, d) == "width / 2" && globals(ed.sketch)["width"] == 80 && !haskey(globals(ed.sketch), "w")
         # the sketch's own names come first
         p = Sketch()
         globals!(p, Dict("w" => 40.0))
